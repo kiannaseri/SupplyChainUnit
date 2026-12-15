@@ -1,7 +1,8 @@
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Variable.woff2") format("woff2-variations"), url("fonts/Vazirmatn-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root { --accent: #0f766e; --accent-d: #115e59; --ink: #1b2230; --ink2: #3a4352; --ink3: #5b6472; --line: #e3e6eb; --bg: #f5f6f8; }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; font-size: 15px; line-height: 1.7; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-size: 15px; line-height: 1.7; }
 a { color: var(--accent); } a:hover { color: var(--accent-d); }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 20px; padding-top: max(10px, env(safe-area-inset-top)); position: sticky; top: 0; z-index: 10; }
 .brand { font-weight: 700; font-size: 17px; color: var(--ink); text-decoration: none; }
@@ -141,3 +142,7 @@ html, body { overflow-x: clip; }
 .kpis { grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr)); }
 .main, .card { min-width: 0; max-width: 100%; }
 @media (max-width: 820px) { .cols2, .cols3 { grid-template-columns: minmax(0, 1fr); } .cols2 > *, .cols3 > * { grid-column: auto !important; } }
+
+/* Vazirmatn everywhere, including form controls and charts */
+button, input, select, textarea, table, svg text { font-family: inherit; }
+h1, h2, h3 { font-weight: 800; letter-spacing: 0; } th { font-weight: 600; } .kpi .v { font-weight: 800; }
