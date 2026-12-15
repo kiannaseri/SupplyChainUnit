@@ -1,0 +1,34 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}{% if is_manager %}درخواست‌های خرید{% else %}کارتابل من{% endif %}{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>{% if is_manager %}درخواست‌های خرید{% else %}کارتابل من{% endif %}</h1>
+  {% if is_manager %}<a class="btn primary" href="/requests/new/">درخواست جدید</a>{% endif %}
+</div>
+<div class="tabs" role="tablist">
+  <a role="tab" aria-selected="{% if status == 'open' %}true{% else %}false{% endif %}" class="tab {% if status == 'open' %}on{% endif %}" href="?status=open&assignee={{ assignee }}">باز <b>{{ counts.open|fa }}</b></a>
+  <a role="tab" aria-selected="{% if status == 'waiting' %}true{% else %}false{% endif %}" class="tab {% if status == 'waiting' %}on{% endif %}" href="?status=waiting&assignee={{ assignee }}">منتظر تأیید و موقت <b>{{ counts.waiting|fa }}</b></a>
+  <a role="tab" aria-selected="{% if status == 'done' %}true{% else %}false{% endif %}" class="tab {% if status == 'done' %}on{% endif %}" href="?status=done&assignee={{ assignee }}">تأییدشده <b>{{ counts.done|fa }}</b></a>
+  <a role="tab" aria-selected="{% if status == 'cancelled' %}true{% else %}false{% endif %}" class="tab {% if status == 'cancelled' %}on{% endif %}" href="?status=cancelled&assignee={{ assignee }}">لغوشده</a>
+  <a role="tab" aria-selected="{% if status == 'all' %}true{% else %}false{% endif %}" class="tab {% if status == 'all' %}on{% endif %}" href="?status=all&assignee={{ assignee }}">همه</a>
+</div>
+<form class="card filters" method="get">
+  <input type="hidden" name="status" value="{{ status }}">
+  <label class="field">جستجو<input name="q" value="{{ q }}" placeholder="نام کالا، کد یا شماره"></label>
+  {% if is_manager %}<label class="field">مسئول پیگیری<select name="assignee"><option value="">همه</option>{% for b in buyers %}<option value="{{ b.id }}" {% if assignee == b.id|stringformat:'s' %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="btn">نمایش</button>
+</form>
+{% if not rows %}<div class="empty">درخواستی نیست.</div>{% else %}
+<div class="card scroll"><table class="t">
+  <thead><tr><th>شماره</th><th>اولویت</th><th>کد کالا</th><th>نام کالا</th><th>میزان نیاز</th><th>تاریخ اعلام نیاز</th><th>مسئول پیگیری</th><th>وضعیت</th></tr></thead>
+  <tbody>{% for r in rows %}
+  <tr class="link-row" onclick="location.href='/requests/{{ r.id }}/'">
+    <td><a href="/requests/{{ r.id }}/">{{ r.number|fa }}</a></td>
+    <td><span class="chip p{{ r.priority }}">{{ r.get_priority_display }}</span></td>
+    <td class="num">{{ r.item.code|fa }}</td><td>{{ r.item.name }}</td>
+    <td class="num">{{ r.quantity|qty }} {{ r.unit }}</td><td class="num">{{ r.need_date|jd }}</td>
+    <td>{{ r.assignee.get_full_name|default:r.assignee.username }}</td>
+    <td><span class="chip s-{{ r.status }}">{{ r.get_status_display }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+{% endblock %}

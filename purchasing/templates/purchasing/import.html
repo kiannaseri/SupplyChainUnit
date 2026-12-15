@@ -1,0 +1,19 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}ورود اطلاعات از اکسل{% endblock %}
+{% block content %}
+<div class="head"><h1>ورود اطلاعات از اکسل</h1></div>
+<section class="card">
+  <p>فایل اکسل را بفرستید؛ برنامه خودش از روی سرستون‌ها تشخیص می‌دهد هر برگه چیست:</p>
+  <ul>
+    <li><b>کالاها:</b> برگه‌ای با «کد کالا» و «نام کالا» یا «شرح کالا» (و «واحد سنجش»، و اگر باشد «مسئول پیگیری» که با نام خانوادگی کارشناس جور می‌شود). مثل «هزینه باربری هر کالا».</li>
+    <li><b>تأمین‌کنندگان:</b> برگه‌ای با «نام تأمین‌کننده» (و «گروه کالایی»، «موبایل»). مثل «لیست تامین کننده گان نهایی». شماره حساب، شناسه‌ی ملی و آدرس خوانده نمی‌شود.</li>
+    <li><b>سوابق خرید:</b> برگه‌ای با «تاریخ»، «کد کالا»، «نام تامین کننده» و «قیمت واحد». مثل «مشخصات خرید».</li>
+  </ul>
+  <p class="muted">فایل رمزدار خوانده نمی‌شود. چیزی که قبلاً وارد شده دوباره وارد نمی‌شود.</p>
+  <form method="post" enctype="multipart/form-data" class="actions">{% csrf_token %}
+    <input type="file" name="file" accept=".xlsx,.xlsm" required aria-label="فایل اکسل">
+    <button class="btn primary">بارگذاری</button>
+  </form>
+  {% if result %}<div class="alert success">برگه‌های خوانده‌شده: {{ result.sheets|join:"، " }}</div>{% endif %}
+</section>
+{% endblock %}

@@ -1,1 +1,43 @@
 # SupplyChainUnit
+
+Standalone purchasing app for the supply chain unit (Persian, right-to-left, works on phones as an installable PWA).
+It is separate from the ERP project and shares nothing with it.
+
+**Persian step-by-step guide for getting and running it: [RUN_FA.md](RUN_FA.md).**
+
+## What it does (stage 1 of a purchase)
+
+1. **Manager** records a need: item code, item name, date the need was announced, quantity, unit, person responsible for
+   follow-up (drop-down), priority, description. Typing a known item code fills name, unit and the usual buyer, and shows the
+   item's last purchase and last inquiry. The request appears in that buyer's panel at once, with an alert.
+2. **Buyer** (person responsible for follow-up) records one or more price inquiries: inquiry date, supplier, unit price,
+   payment terms (cash; daily 1–29 days; monthly 1–4 months), freight (yes/no and estimated cost per kg), delivery time in
+   working days to the factory gate and what it is counted from (proforma payment; cheque payment for the proforma; design
+   announcement or sample approval), and a required note. Then sends them to the manager.
+3. **Manager** decides per inquiry: approve, reject (reason required) or temporary, each with the management approval date.
+   Approving one closes the others and adds it to purchase history.
+
+Both roles see the last purchases and last inquiries of the item on every request, and a searchable history page.
+Alerts: bell with unread count, an alert card and a tone within 30 seconds, and system notifications once allowed on the
+device. Items, suppliers and purchase history can be loaded from the company's Excel files (header rows are detected; bank
+details, national ids and addresses are never read).
+
+Accounts created on first run: `tadayon` (manager), `pourhasan`, `akhavan`, `alipour` (buyers). Random first passwords are
+printed once and saved to `data/initial-passwords.txt` on that computer only.
+
+## Run
+
+- Windows: double-click `START.bat` (needs Python 3.12 with "Add to PATH"). Update: `UPDATE.bat`.
+- macOS / Linux: `./start.sh`.
+- Open http://localhost:8000. Data lives in `data/` (SQLite); back that folder up.
+
+## Develop
+
+```
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+SCU_DEBUG=1 .venv/bin/python manage.py runserver
+.venv/bin/python manage.py test purchasing
+```
+
+Settings by environment variable: `SCU_DATA_DIR`, `SCU_SECRET_KEY`, `SCU_DEBUG`, `SCU_TRUSTED_ORIGINS` (comma-separated, needed
+when served behind HTTPS on a domain). Installing the app on a phone's home screen needs HTTPS (or `localhost`).

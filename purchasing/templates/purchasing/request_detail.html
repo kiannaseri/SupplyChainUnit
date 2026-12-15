@@ -1,0 +1,126 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}درخواست {{ r.number|fa }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>درخواست {{ r.number|fa }} — {{ r.item.name }}</h1>
+    <span class="chip p{{ r.priority }}">اولویت {{ r.get_priority_display }}</span> <span class="chip s-{{ r.status }}">{{ r.get_status_display }}</span></div>
+  <div class="actions">
+    {% if is_manager and r.status != 'approved' and r.status != 'cancelled' %}
+      <a class="btn" href="/requests/{{ r.id }}/edit/">ویرایش درخواست</a>
+      <form method="post" action="/requests/{{ r.id }}/cancel/" onsubmit="return confirm('این درخواست لغو شود؟')">{% csrf_token %}<button class="btn danger">لغو درخواست</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<section class="card">
+  <h2>مشخصات نیاز <small class="muted">(وارد شده توسط مدیر)</small></h2>
+  <dl class="facts">
+    <div><dt>کد کالا</dt><dd class="num">{{ r.item.code|fa }}</dd></div>
+    <div><dt>نام کالا</dt><dd>{{ r.item.name }}</dd></div>
+    <div><dt>تاریخ اعلام نیاز</dt><dd class="num">{{ r.need_date|jd }}</dd></div>
+    <div><dt>میزان نیاز</dt><dd class="num">{{ r.quantity|qty }} {{ r.unit }}</dd></div>
+    <div><dt>مسئول پیگیری</dt><dd>{{ r.assignee.get_full_name|default:r.assignee.username }}</dd></div>
+    <div><dt>اولویت</dt><dd>{{ r.get_priority_display }}</dd></div>
+    <div><dt>ثبت</dt><dd class="num">{{ r.created_at|jdt }}</dd></div>
+    <div><dt>دیده‌شده توسط کارشناس</dt><dd class="num">{{ r.seen_at|jdt|default:"هنوز نه" }}</dd></div>
+  </dl>
+  {% if r.description %}<p class="desc"><b>توضیحات مدیر:</b> {{ r.description|linebreaksbr }}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>آخرین خرید و آخرین استعلام این کالا</h2>
+  <div class="two">
+    <div><h3>آخرین خریدها</h3>
+      {% if not hist.purchases %}<div class="muted">سابقه‌ی خریدی ثبت نشده.</div>{% else %}
+      <div class="scroll"><table class="t small"><thead><tr><th>تاریخ</th><th>تأمین‌کننده</th><th>قیمت واحد (ریال)</th><th>مقدار</th><th>کرایه‌ی هر واحد</th></tr></thead><tbody>
+      {% for p in hist.purchases %}<tr><td class="num">{{ p.date|jd }}</td><td>{{ p.supplier_name }}</td><td class="num">{{ p.unit_price|money }}</td><td class="num">{{ p.quantity|qty }}</td><td class="num">{{ p.freight_per_unit|money }}</td></tr>{% endfor %}
+      </tbody></table></div>{% endif %}</div>
+    <div><h3>آخرین استعلام‌ها (درخواست‌های دیگر)</h3>
+      {% if not hist.inquiries %}<div class="muted">استعلام دیگری ثبت نشده.</div>{% else %}
+      <div class="scroll"><table class="t small"><thead><tr><th>تاریخ</th><th>تأمین‌کننده</th><th>قیمت واحد</th><th>پرداخت</th><th>نتیجه</th></tr></thead><tbody>
+      {% for q in hist.inquiries %}<tr><td class="num">{{ q.inquiry_date|jd }}</td><td>{{ q.supplier.name }}</td><td class="num">{{ q.unit_price|money }}</td><td>{{ q.payment_title|fa }}</td><td>{{ q.get_decision_display }}</td></tr>{% endfor %}
+      </tbody></table></div>{% endif %}</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>استعلام‌ها <small class="muted">(وارد شده توسط کارشناس)</small></h2>
+  {% if not inquiries %}<div class="muted">هنوز استعلامی ثبت نشده.</div>{% else %}
+  <div class="scroll"><table class="t">
+    <thead><tr><th>تاریخ استعلام</th><th>تأمین‌کننده</th><th>قیمت واحد (ریال)</th><th>شرایط پرداخت</th><th>کرایه‌ی ارسال</th><th>زمان تحویل</th><th>توضیحات کارشناس</th><th>تصمیم مدیر</th><th></th></tr></thead>
+    <tbody>{% for q in inquiries %}
+    <tr>
+      <td class="num">{{ q.inquiry_date|jd }}</td><td>{{ q.supplier.name }}</td>
+      <td class="num"><b>{{ q.unit_price|money }}</b>{% if q.landed_price %}<div class="muted small">با کرایه: {{ q.landed_price|money }}</div>{% endif %}</td>
+      <td>{{ q.payment_title|fa }}</td>
+      <td>{% if q.has_freight %}دارد — حدود {{ q.freight_per_kg|money }} ریال هر کیلو{% else %}ندارد{% endif %}</td>
+      <td>{{ q.delivery_workdays|fa }} روز کاری<div class="muted small">{{ q.get_delivery_basis_display }}</div></td>
+      <td class="wrap-cell">{{ q.description|linebreaksbr }}</td>
+      <td>{% if q.decision %}<span class="chip d-{{ q.decision }}">{{ q.get_decision_display }}</span><div class="muted small">تاریخ تأیید مدیریت: {{ q.decision_date|jd }}</div>{% if q.decision_note %}<div class="small">{{ q.decision_note }}</div>{% endif %}{% else %}<span class="muted">منتظر تصمیم</span>{% endif %}</td>
+      <td>
+        {% if can_inquire and not q.decision %}<a class="btn ghost" href="?edit={{ q.id }}#inq">ویرایش</a>
+          <form method="post" action="/inquiries/{{ q.id }}/delete/" onsubmit="return confirm('این استعلام حذف شود؟')">{% csrf_token %}<button class="btn ghost">حذف</button></form>{% endif %}
+      </td>
+    </tr>
+    {% if can_decide and q.decision != 'approved' and q.decision != 'rejected' %}
+    <tr class="decide-row"><td colspan="9">
+      <form method="post" action="/inquiries/{{ q.id }}/decide/" class="decide">{% csrf_token %}
+        <b>تصمیم مدیر برای {{ q.supplier.name }}:</b>
+        <label class="opt"><input type="radio" name="decision" value="approved" required> تأیید</label>
+        <label class="opt"><input type="radio" name="decision" value="rejected"> عدم تأیید</label>
+        <label class="opt"><input type="radio" name="decision" value="temporary"> موقت</label>
+        <label class="field inline">تاریخ تأیید مدیریت<input name="decision_date" value="{{ today }}" required inputmode="numeric" style="width:120px"></label>
+        <label class="field inline grow">یادداشت (برای عدم تأیید لازم است)<input name="decision_note"></label>
+        <button class="btn primary">ثبت تصمیم</button>
+      </form>
+    </td></tr>{% endif %}
+    {% endfor %}</tbody>
+  </table></div>{% endif %}
+  {% if is_assignee and r.is_open and inquiries %}
+  <form method="post" action="/requests/{{ r.id }}/send/" class="actions" onsubmit="return confirm('استعلام‌ها برای تأیید مدیر فرستاده شود؟')">{% csrf_token %}
+    <button class="btn primary">ارسال برای تأیید مدیر</button><span class="muted small">بعد از ارسال، تا تصمیم مدیر استعلام جدید ثبت نمی‌شود.</span>
+  </form>{% endif %}
+</section>
+
+{% if can_inquire %}
+<section class="card" id="inq">
+  <h2>{% if editing %}ویرایش استعلام{% else %}ثبت استعلام جدید{% endif %}</h2>
+  <form method="post" class="form" id="inq-form" autocomplete="off">{% csrf_token %}
+    <div class="grid">
+      <label class="field">۱. تاریخ استعلام<input name="inquiry_date" value="{{ f.inquiry_date|default:'' }}" required inputmode="numeric"></label>
+      <label class="field">۲. تأمین‌کننده<input name="supplier" value="{{ f.supplier|default:'' }}" required list="sups" placeholder="نام را بنویسید یا انتخاب کنید"></label>
+      <label class="field">قیمت واحد (ریال)<input name="unit_price" value="{{ f.unit_price|default:'' }}" required inputmode="numeric" class="money"></label>
+    </div>
+    <fieldset class="box"><legend>۳. شرایط پرداخت</legend>
+      <div class="grid">
+        <label class="field">نوع پرداخت<select name="payment_type" id="pay-type" required>
+          <option value="">انتخاب کنید</option>
+          <option value="cash" {% if f.payment_type == 'cash' %}selected{% endif %}>نقد</option>
+          <option value="daily" {% if f.payment_type == 'daily' %}selected{% endif %}>روزانه</option>
+          <option value="monthly" {% if f.payment_type == 'monthly' %}selected{% endif %}>ماهانه</option></select></label>
+        <label class="field" id="pay-days">تعداد روز (۱ تا ۲۹)<select name="payment_days"><option value="">—</option>{% for d in days %}<option value="{{ d }}" {% if f.payment_days|stringformat:'s' == d|stringformat:'s' %}selected{% endif %}>{{ d|fa }} روز</option>{% endfor %}</select></label>
+        <label class="field" id="pay-months">تعداد ماه<select name="payment_months"><option value="">—</option>{% for m in months %}<option value="{{ m }}" {% if f.payment_months|stringformat:'s' == m|stringformat:'s' %}selected{% endif %}>{{ m|fa }} ماه</option>{% endfor %}</select></label>
+      </div>
+    </fieldset>
+    <fieldset class="box"><legend>۴. کرایه‌ی ارسال بار</legend>
+      <div class="grid">
+        <div class="field">کرایه دارد؟
+          <div class="opts"><label class="opt"><input type="radio" name="has_freight" value="yes" {% if f.has_freight == 'yes' %}checked{% endif %} required> دارد</label>
+          <label class="opt"><input type="radio" name="has_freight" value="no" {% if f.has_freight == 'no' %}checked{% endif %}> ندارد</label></div></div>
+        <label class="field" id="freight">حدود کرایه‌ی هر کیلو (ریال، تخمینی)<input name="freight_per_kg" value="{{ f.freight_per_kg|default:'' }}" inputmode="numeric" class="money"></label>
+      </div>
+    </fieldset>
+    <fieldset class="box"><legend>۵. زمان تحویل کالا تا درب کارخانه</legend>
+      <div class="grid">
+        <label class="field">چند روز کاری؟<input name="delivery_workdays" value="{{ f.delivery_workdays|default:'' }}" required inputmode="numeric"></label>
+        <div class="field">از چه زمانی شمرده می‌شود؟
+          <div class="opts col">{% for v, t in bases %}<label class="opt"><input type="radio" name="delivery_basis" value="{{ v }}" {% if f.delivery_basis == v %}checked{% endif %} required> {{ t }}</label>{% endfor %}</div></div>
+      </div>
+    </fieldset>
+    <label class="field">توضیحات کارشناس (لازم)<textarea name="description" rows="3" required>{{ f.description|default:'' }}</textarea></label>
+    <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
+    <div class="actions"><button class="btn primary">{% if editing %}ذخیره‌ی تغییرات{% else %}ثبت استعلام{% endif %}</button>{% if editing %}<a class="btn ghost" href="/requests/{{ r.id }}/">انصراف</a>{% endif %}</div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

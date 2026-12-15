@@ -1,0 +1,5 @@
+Django>=5.1,<5.2
+jdatetime>=5.0
+openpyxl>=3.1
+waitress>=3.0
+whitenoise>=6.7

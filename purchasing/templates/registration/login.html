@@ -1,0 +1,12 @@
+{% extends "purchasing/base.html" %}
+{% block title %}ورود{% endblock %}
+{% block content %}
+<form method="post" class="card login">{% csrf_token %}
+  <h1>واحد تأمین و خرید</h1>
+  {% if form.errors %}<div class="alert error" role="alert">نام کاربری یا رمز درست نیست.</div>{% endif %}
+  <label class="field">نام کاربری<input name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+  <label class="field">رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn primary">ورود</button>
+</form>
+{% endblock %}

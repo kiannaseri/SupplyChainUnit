@@ -1,0 +1,10 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}اعلان‌ها{% endblock %}
+{% block content %}
+<div class="head"><h1>اعلان‌ها</h1><button class="btn" id="enable-notify">فعال کردن اعلان روی این دستگاه</button></div>
+<p id="notify-msg" class="muted"></p>
+{% if not rows %}<div class="empty">اعلانی نیست.</div>{% else %}
+<div class="card"><ul class="list">{% for n in rows %}
+<li class="{% if not n.read_at %}unread{% endif %}"><a href="/notifications/{{ n.id }}/">{{ n.text|fa }}</a><span class="muted small num">{{ n.created_at|jdt }}</span></li>
+{% endfor %}</ul></div>{% endif %}
+{% endblock %}

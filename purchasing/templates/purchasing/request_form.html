@@ -1,0 +1,21 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}{% if r %}ویرایش درخواست{% else %}درخواست خرید جدید{% endif %}{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if r %}ویرایش درخواست {{ r.number|fa }}{% else %}درخواست خرید جدید{% endif %}</h1><span class="muted">مرحله‌ی ۱ — اعلام نیاز توسط مدیر</span></div>
+<form method="post" class="card form" id="req-form" autocomplete="off">{% csrf_token %}
+  <div class="grid">
+    <label class="field">۱. کد کالا<input name="code" id="code" value="{{ f.code|default:'' }}" required inputmode="numeric" placeholder="مثلاً 1001008001"></label>
+    <label class="field">۲. نام کالا<input name="name" id="name" value="{{ f.name|default:'' }}" required></label>
+    <label class="field">۳. تاریخ اعلام نیاز<input name="need_date" value="{{ f.need_date|default:'' }}" required placeholder="۱۴۰۵/۰۹/۲۴" inputmode="numeric"></label>
+    <label class="field">۴. میزان نیاز<input name="quantity" value="{{ f.quantity|default:'' }}" required inputmode="decimal"></label>
+    <label class="field">۵. واحد سنجش<input name="unit" id="unit" value="{{ f.unit|default:'' }}" required list="units"></label>
+    <label class="field">۶. مسئول پیگیری<select name="assignee" id="assignee" required><option value="">انتخاب کنید</option>
+      {% for b in buyers %}<option value="{{ b.id }}" {% if f.assignee == b.id|stringformat:'s' %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
+    <label class="field">۷. اولویت<select name="priority" required>{% for v, t in priorities %}<option value="{{ v }}" {% if f.priority == v|stringformat:'s' %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="field">۸. توضیحات<textarea name="description" rows="3">{{ f.description|default:'' }}</textarea></label>
+  <datalist id="units"><option value="کیلوگرم"><option value="عدد"><option value="کارتن"><option value="رول"><option value="بسته"><option value="لیتر"><option value="متر"></datalist>
+  <div id="item-hist" class="hist" hidden></div>
+  <div class="actions"><button class="btn primary">{% if r %}ذخیره{% else %}ثبت و ارسال به مسئول پیگیری{% endif %}</button><a class="btn ghost" href="{% if r %}/requests/{{ r.id }}/{% else %}/requests/{% endif %}">انصراف</a></div>
+</form>
+{% endblock %}

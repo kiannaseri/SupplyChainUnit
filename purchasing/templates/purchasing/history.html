@@ -1,0 +1,16 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}سوابق خرید و استعلام{% endblock %}
+{% block content %}
+<div class="head"><h1>سوابق خرید و استعلام</h1></div>
+<form class="card filters" method="get"><label class="field grow">جستجو<input name="q" value="{{ q }}" placeholder="کد کالا، نام کالا یا تأمین‌کننده"></label><button class="btn">جستجو</button></form>
+<section class="card"><h2>آخرین خریدها</h2>
+{% if not rows %}<div class="muted">چیزی پیدا نشد.</div>{% else %}<div class="scroll"><table class="t">
+<thead><tr><th>تاریخ</th><th>کد کالا</th><th>نام کالا</th><th>تأمین‌کننده</th><th>قیمت واحد (ریال)</th><th>مقدار</th><th>کرایه‌ی هر واحد</th><th>پرداخت</th><th>منبع</th></tr></thead>
+<tbody>{% for p in rows %}<tr><td class="num">{{ p.date|jd }}</td><td class="num">{{ p.item.code|fa }}</td><td>{{ p.item.name }}</td><td>{{ p.supplier_name }}</td><td class="num">{{ p.unit_price|money }}</td><td class="num">{{ p.quantity|qty }}</td><td class="num">{{ p.freight_per_unit|money }}</td><td>{{ p.payment|fa|default:"—" }}</td><td>{% if p.source == 'excel' %}اکسل{% else %}استعلام تأییدشده{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}</section>
+<section class="card"><h2>آخرین استعلام‌ها</h2>
+{% if not inq %}<div class="muted">چیزی پیدا نشد.</div>{% else %}<div class="scroll"><table class="t">
+<thead><tr><th>تاریخ استعلام</th><th>درخواست</th><th>کالا</th><th>تأمین‌کننده</th><th>قیمت واحد</th><th>پرداخت</th><th>کرایه</th><th>تحویل</th><th>تصمیم</th></tr></thead>
+<tbody>{% for q in inq %}<tr><td class="num">{{ q.inquiry_date|jd }}</td><td><a href="/requests/{{ q.request_id }}/">{{ q.request.number|fa }}</a></td><td>{{ q.request.item.name }}</td><td>{{ q.supplier.name }}</td><td class="num">{{ q.unit_price|money }}</td><td>{{ q.payment_title|fa }}</td><td>{% if q.has_freight %}{{ q.freight_per_kg|money }}/کیلو{% else %}ندارد{% endif %}</td><td>{{ q.delivery_workdays|fa }} روز کاری</td><td>{{ q.get_decision_display }}</td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}</section>
+{% endblock %}

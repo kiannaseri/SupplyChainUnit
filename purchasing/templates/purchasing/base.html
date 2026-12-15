@@ -1,0 +1,43 @@
+{% load static scu %}<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تأمین و خرید">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{% static 'purchasing/icons/icon-192.png' %}">
+<link rel="icon" href="{% static 'purchasing/icons/icon-192.png' %}">
+<link rel="stylesheet" href="{% static 'purchasing/app.css' %}">
+<title>{% block title %}واحد تأمین و خرید{% endblock %}</title>
+</head>
+<body>
+{% if user.is_authenticated %}
+<header class="top">
+  <a class="brand" href="/">واحد تأمین و خرید</a>
+  <nav class="menu" aria-label="منو">
+    <a href="/requests/" class="{% if request.path|slice:':9' == '/requests' and request.path != '/requests/new/' %}on{% endif %}">{% if is_manager %}درخواست‌ها{% else %}کارتابل من{% endif %}</a>
+    {% if is_manager %}<a href="/requests/new/" class="{% if request.path == '/requests/new/' %}on{% endif %}">درخواست جدید</a>{% endif %}
+    <a href="/history/" class="{% if request.path == '/history/' %}on{% endif %}">سوابق خرید و استعلام</a>
+    {% if is_manager %}<a href="/import/" class="{% if request.path == '/import/' %}on{% endif %}">ورود از اکسل</a>{% endif %}
+  </nav>
+  <div class="who">
+    <a href="/notifications/" class="bell" aria-label="اعلان‌ها">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span id="badge" class="badge" hidden>0</span>
+    </a>
+    <span class="name">{{ user.get_full_name|default:user.username }}<small>{% if is_manager %}مدیر{% else %}مسئول پیگیری{% endif %}</small></span>
+    <a class="btn ghost" href="/password/">تغییر رمز</a>
+    <form method="post" action="/logout/">{% csrf_token %}<button class="btn ghost">خروج</button></form>
+  </div>
+</header>
+{% endif %}
+<main class="page">
+  {% for m in messages %}<div class="alert {{ m.tags }}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="{% static 'purchasing/app.js' %}"></script>
+</body>
+</html>
