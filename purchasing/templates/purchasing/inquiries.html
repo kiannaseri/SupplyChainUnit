@@ -1,0 +1,16 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}استعلام قیمت{% endblock %}
+{% block content %}
+<div class="head"><h1>استعلام قیمت</h1><span class="muted">همه‌ی استعلام‌ها؛ برای ثبت استعلام، درخواست را باز کنید</span></div>
+<div class="tabs">{% for v, t in "pending:منتظر تصمیم,approved:تأیید,temporary:موقت,rejected:عدم تأیید,:همه"|split_pairs %}<a class="tab {% if decision == v %}on{% endif %}" href="?decision={{ v }}&q={{ q }}">{{ t }}</a>{% endfor %}</div>
+<form class="card filters" method="get"><input type="hidden" name="decision" value="{{ decision }}"><label class="field grow">جستجو<input name="q" value="{{ q }}" placeholder="کالا، کد یا تأمین‌کننده"></label><button class="btn">جستجو</button></form>
+{% if not rows %}<div class="empty">استعلامی نیست.</div>{% else %}
+<div class="card scroll"><table class="t">
+<thead><tr><th>تاریخ</th><th>درخواست</th><th>کالا</th><th>تأمین‌کننده</th><th>قیمت واحد</th><th>شرایط پرداخت</th><th>کرایه</th><th>تحویل</th><th>کارشناس</th><th>تصمیم مدیر</th></tr></thead>
+<tbody>{% for q in rows %}<tr class="link-row" onclick="location.href='/requests/{{ q.request_id }}/'">
+<td class="num">{{ q.inquiry_date|jd }}</td><td><a href="/requests/{{ q.request_id }}/">{{ q.request.number|fa }}</a></td><td>{{ q.request.item.name }}</td><td>{{ q.supplier.name }}</td>
+<td class="num"><b>{{ q.unit_price|money }}</b></td><td>{{ q.payment_title|fa }}</td><td>{% if q.has_freight %}{{ q.freight_per_kg|money }}/کیلو{% else %}ندارد{% endif %}</td>
+<td>{{ q.delivery_workdays|fa }} روز کاری<div class="muted small">{{ q.get_delivery_basis_display }}</div></td><td>{{ q.request.assignee.last_name }}</td>
+<td>{% if q.decision %}<span class="chip d-{{ q.decision }}">{{ q.get_decision_display }}</span>{% else %}<span class="muted">منتظر</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+{% endblock %}

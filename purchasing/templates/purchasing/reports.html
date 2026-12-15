@@ -1,0 +1,59 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}گزارش‌ها و تحلیل خرید{% endblock %}
+{% block content %}
+<div class="head"><div><h1>گزارش‌ها و تحلیل خرید</h1><div class="muted">همه‌ی نمودارها روی یک فیلتر</div></div><button class="btn" onclick="print()">چاپ</button></div>
+<form class="card filters" method="get">
+  <label class="field">از تاریخ<input name="from" value="{{ fr|fa }}"></label><label class="field">تا تاریخ<input name="to" value="{{ to|fa }}"></label>
+  {% if is_manager %}<label class="field">کارشناس<select name="buyer"><option value="">همه</option>{% for b in buyers %}<option value="{{ b.id }}" {% if g.buyer == b.id|stringformat:'s' %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>{% endif %}
+  <label class="field">تأمین‌کننده<select name="supplier"><option value="">همه</option>{% for s in supplier_opts %}<option value="{{ s.id }}" {% if g.supplier == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+  <button class="btn primary">نمایش</button></form>
+<div class="kpis">
+  <div class="kpi"><div class="l">مبلغ خرید</div><div class="v" style="font-size:22px">{{ k_spend }}</div><div class="n">{{ kpi.purchases|fa }} خرید ثبت‌شده</div></div>
+  <div class="kpi"><div class="l">درخواست خرید</div><div class="v">{{ kpi.requests|fa }}</div><div class="n">{{ kpi.inquiries|fa }} استعلام</div></div>
+  <div class="kpi"><div class="l">نرخ تأیید استعلام</div><div class="v">{{ kpi.approval|pct }}</div></div>
+  <div class="kpi"><div class="l">تحویل به‌موقع</div><div class="v amber">{{ kpi.on_time|pct }}</div><div class="n">{{ kpi.open_orders|fa }} سفارش باز</div></div>
+  <div class="kpi"><div class="l">درصد خرابی بار</div><div class="v {% if kpi.damage > kpi.limit %}red{% endif %}">{{ kpi.damage|pct }}</div><div class="n">سقف {{ kpi.limit|fa }}٪</div></div>
+</div>
+<div class="cols2">
+  <section class="card" style="grid-column:1/-1"><h2>روند خرید ماهانه</h2><div class="muted small">ستون: مبلغ خرید · خط نارنجی: تعداد درخواست</div>
+    <div class="plot"><div class="vbars">{% for b in c_monthly %}<div class="vbar" title="{{ b.label }}: {{ b.v }}"><span class="t">{{ b.v }}</span><div class="b" style="height:{{ b.h }}%"></div></div>{% endfor %}</div>
+      <svg class="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ c_req_line }}" fill="none" stroke="#d97706" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+      {% for d in c_req_dots %}<span class="dot" style="left:{{ d.x }}%;top:{{ d.y }}%;background:#d97706"></span>{% endfor %}</div>
+    <div class="axis">{% for l in c_labels %}<span>{{ l }}</span>{% endfor %}</div></section>
+  <section class="card"><h2>سهم خرید به تفکیک گروه کالا</h2>
+    {% if c_groups %}<div class="inline" style="gap:18px;align-items:center"><div class="donut" role="img" aria-label="سهم گروه‌ها" style="background:{{ c_donut }}"><span></span></div>
+    <div class="legend" style="flex-direction:column">{% for g in c_groups %}<span><i style="background:{{ g.color }}"></i>{{ g.name }} <b>{{ g.pct|fa }}٪</b></span>{% endfor %}</div></div>{% else %}<div class="muted">داده‌ای نیست.</div>{% endif %}</section>
+  <section class="card"><h2>تأمین‌کنندگان برتر بر اساس مبلغ</h2>{% for r in c_top %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">داده‌ای نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>روند قیمت کالاهای اصلی</h2><div class="muted small">میانگین فی ماهانه (ریال)</div>
+    <div class="lines"><svg class="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="روند قیمت">{% for t in c_trend %}<polyline points="{{ t.points }}" fill="none" stroke="{{ t.color }}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>{% endfor %}</svg>
+      {% for t in c_trend %}{% for d in t.dots %}<span class="dot" style="left:{{ d.x }}%;top:{{ d.y }}%;background:{{ t.color }}"></span>{% endfor %}{% endfor %}</div>
+    <div class="legend">{% for t in c_trend %}<span><i style="background:{{ t.color }}"></i>{{ t.name }} <b>{{ t.last }}</b></span>{% empty %}<span class="muted">داده‌ای نیست.</span>{% endfor %}</div></section>
+  <section class="card"><h2>امتیاز تأمین‌کنندگان (از ۴)</h2>{% for r in c_scores %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%;background:{{ r.tone }}"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">داده‌ی کافی نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>میانگین تأخیر تحویل هر تأمین‌کننده</h2>{% for r in c_late %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%;background:#d97706"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">هنوز سفارش رسیده‌ای نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>علت‌های خرابی (پارتو)</h2><div class="muted small">ستون: تعداد · خط آبی: درصد تجمعی</div>
+    {% if c_pareto %}<div class="plot"><div class="vbars">{% for p in c_pareto %}<div class="vbar"><span class="t">{{ p.n }}</span><div class="b" style="height:{{ p.h }}%;background:#b42318"></div></div>{% endfor %}</div>
+      <svg class="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ c_pareto_line }}" fill="none" stroke="#1d4ed8" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="axis">{% for p in c_pareto %}<span>{{ p.name }}</span>{% endfor %}</div>{% else %}<div class="muted">پرونده‌ی خرابی‌ای نیست.</div>{% endif %}</section>
+  <section class="card"><h2>درصد خرابی بار ماهانه</h2><div class="muted small">خط‌چین: سقف مجاز</div>
+    <div class="lines"><svg class="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="درصد خرابی">{% if c_limit_y %}<line x1="0" x2="100" y1="{{ c_limit_y }}" y2="{{ c_limit_y }}" stroke="#b42318" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>{% endif %}<polyline points="{{ c_damage.points }}" fill="none" stroke="#d97706" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+      {% for d in c_damage.dots %}<span class="dot" style="left:{{ d.x }}%;top:{{ d.y }}%;background:#d97706"></span>{% endfor %}</div>
+    <div class="axis"><span>{{ c_labels.0 }}</span><span>{{ c_labels|last }}</span></div></section>
+  <section class="card"><h2>نتیجه‌ی آزمون نمونه‌ها</h2>{% for s in c_samples %}<div style="margin-bottom:10px;font-size:12px"><div class="inline" style="justify-content:space-between"><span>{{ s.name }}</span><span class="muted">{{ s.total }}</span></div><div class="stack">{% for p in s.parts %}<span style="width:{{ p.w }}%;background:{{ p.c }}" title="{{ p.n }}"></span>{% endfor %}</div></div>{% empty %}<div class="muted">نمونه‌ای نیست.</div>{% endfor %}
+    <div class="legend"><span><i style="background:#0f766e"></i>تأیید</span><span><i style="background:#d97706"></i>مشروط / موقت</span><span><i style="background:#b42318"></i>رد</span><span><i style="background:#94a3b8"></i>منتظر</span></div></section>
+  <section class="card"><h2>سن سفارش‌های باز</h2><div class="plot" style="height:150px"><div class="vbars">{% for b in c_aging %}<div class="vbar"><span class="t">{{ b.v }}</span><div class="b" style="height:{{ b.h }}%;background:#0891b2"></div></div>{% endfor %}</div></div>
+    <div class="axis">{% for b in c_aging %}<span>{{ b.label }}</span>{% endfor %}</div></section>
+  <section class="card"><h2>تصمیم‌های مدیر روی استعلام‌ها</h2><div class="stack" style="height:22px">{% for d in c_decisions %}<span style="width:{{ d.w }}%;background:{{ d.c }}"></span>{% endfor %}</div>
+    <div class="legend">{% for d in c_decisions %}<span><i style="background:{{ d.c }}"></i>{{ d.name }} <b>{{ d.n }}</b></span>{% endfor %}</div></section>
+  <section class="card"><h2>شرایط پرداخت استعلام‌ها</h2>{% for r in c_pay %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%;background:#7c3aed"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">داده‌ای نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>مبدأ شمارش زمان تحویل</h2>{% for r in c_basis %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%;background:#0891b2"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">داده‌ای نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>عملکرد کارشناسان خرید</h2><div class="muted small">تأمین به‌موقع</div>{% for b in c_buyers %}<div class="hb"><span class="nm">{{ b.name }}</span><span class="tr"><span style="width:{{ b.w }}%"></span></span><b>{{ b.v }}</b>{% if b.missed %}<span class="chip s-rejected">{{ b.missed|fa }} ددلاین</span>{% endif %}</div>{% endfor %}</section>
+  <section class="card"><h2>میانگین زمان پاسخ کارشناس‌ها</h2><div class="muted small">از ثبت درخواست تا ارسال برای تأیید</div>{% for r in c_response %}<div class="hb"><span class="nm">{{ r.name }}</span><span class="tr"><span style="width:{{ r.w }}%;background:#d97706"></span></span><b>{{ r.v }}</b></div>{% empty %}<div class="muted">داده‌ای نیست.</div>{% endfor %}</section>
+  <section class="card"><h2>یادآوری‌ها و ددلاین‌ها در هر هفته</h2>
+    <div class="plot" style="height:160px"><div class="vbars">{% for w in c_weeks %}<div class="vbar" title="{{ w.t }}" style="flex-direction:column-reverse;justify-content:flex-start"><div class="b" style="height:{{ w.on }}%;border-radius:0"></div><div class="b" style="height:{{ w.late }}%;background:#d97706;border-radius:0"></div><div class="b" style="height:{{ w.missed }}%;background:#b42318"></div></div>{% endfor %}</div></div>
+    <div class="axis">{% for w in c_weeks %}<span>{{ w.label }}</span>{% endfor %}</div>
+    <div class="legend"><span><i style="background:#0f766e"></i>سر وقت</span><span><i style="background:#d97706"></i>با تأخیر</span><span><i style="background:#b42318"></i>ازدست‌رفته</span></div></section>
+  <section class="card" style="grid-column:1/-1"><h2>پوشش موجودی کالاهای کلیدی (روز)</h2><div class="muted small">موجودی + سفارش در راه ÷ مصرف برنامه‌ریزی‌شده · قرمز: کمتر از لیدتایم</div>
+    {% if c_cover %}<div class="scroll"><table class="t small heat"><thead><tr><th>کالا</th>{% for m in cover_months %}<th>{{ m }}</th>{% endfor %}</tr></thead><tbody>
+    {% for c in c_cover %}<tr><td style="text-align:right">{{ c.name }}</td>{% for x in c.cells %}<td class="{{ x.tone }}">{{ x.v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<div class="muted">تارگت و موجودی وارد نشده.</div>{% endif %}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}خرابی و مرجوعی{% endblock %}
+{% block content %}
+<div class="head"><div><h1>خرابی و مرجوعی</h1><div class="muted">خرابی بار ورودی، پیگیری خرابی محصول و مرجوعی انبار</div></div>
+  <div class="inline"><a class="btn {% if not all %}primary{% endif %}" href="/defects/">باز</a><a class="btn {% if all %}primary{% endif %}" href="/defects/?all=1">همه</a></div></div>
+<section class="card"><h2>پرونده‌های خرابی</h2>
+{% if not rows %}<div class="muted">پرونده‌ای نیست.</div>{% else %}<div class="scroll"><table class="t small">
+<thead><tr><th>شماره</th><th>کالا</th><th>تأمین‌کننده</th><th>اعلام‌کننده</th><th>تاریخ</th><th>مشکل</th><th>خرابی</th><th>مسئول</th><th>وضعیت</th></tr></thead>
+<tbody>{% for d in rows %}<tr class="link-row{% if cur and cur.id == d.id %} sel-row{% endif %}" onclick="location.href='/defects/{{ d.id }}/'"><td><a href="/defects/{{ d.id }}/">{{ d.number|fa }}</a></td><td>{{ d.item.name }}</td><td>{{ d.supplier.name|default:"—" }}</td><td>{{ d.reporter|default:"—" }}</td>
+<td class="num">{{ d.date|jd }}</td><td class="wrap-cell">{{ d.problem }}<div class="muted small">{{ d.get_cause_display }}</div></td><td>{% if d.pct is not None %}{{ d.pct|fa }}٪{% else %}{{ d.damaged_qty|qty }}{% endif %}</td>
+<td>{{ d.owner.last_name|default:"—" }}</td><td><span class="chip {% if d.status == 'closed' %}s-approved{% elif d.status == 'open' %}s-rejected{% else %}s-in_progress{% endif %}">{{ d.get_status_display }}</span></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+<div class="cols2">
+{% if cur %}
+<section class="card"><h2>پیگیری خرابی {{ cur.number|fa }}: {{ cur.item.name }}</h2>
+  <div class="muted small">{{ cur.problem }} · {{ cur.damaged_qty|qty }} از {{ cur.total_qty|qty }}{% if cur.pct is not None %} ({{ cur.pct|fa }}٪){% endif %}{% if cur.loss_amount %} · خسارت {{ cur.loss_amount|money }} ریال{% endif %}</div>
+  <ul class="timeline">{% for a in cur.actions.all %}<li><span class="muted small num">{{ a.created_at|jdt }}</span> {{ a.note }}{% if a.next_due %} <span class="amber small">· ددلاین {{ a.next_due|jdt }}</span>{% endif %} <span class="muted small">— {{ a.user.last_name|default:a.user.username }}</span></li>{% empty %}<li class="muted">هنوز اقدامی ثبت نشده.</li>{% endfor %}</ul>
+  {% if cur.status != 'closed' %}
+  <form method="post" class="form">{% csrf_token %}<div class="grid"><label class="field">اقدام جدید<input name="note"></label><label class="field">ددلاین و یادآوری<input name="next_due" value="{{ default_due }}"></label></div>
+    <div class="actions"><button class="btn primary" name="act" value="action">افزودن اقدام</button><button class="btn" name="act" value="close">بستن پرونده</button></div></form>{% endif %}
+</section>{% endif %}
+<form method="post" class="card form" autocomplete="off">{% csrf_token %}<input type="hidden" name="act" value="new"><h2>ثبت گزارش خرابی</h2>
+  <div class="grid">
+    <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label>
+    <label class="field">تأمین‌کننده<input name="supplier" list="sups"></label>
+    <label class="field">اعلام‌کننده<input name="reporter"></label>
+    <label class="field">علت<select name="cause">{% for v, t in causes %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+    <label class="field">مقدار کل<input name="total_qty" inputmode="decimal"></label>
+    <label class="field">مقدار خراب<input name="damaged_qty" inputmode="decimal"></label>
+    <label class="field">خسارت برآوردی (ریال)<input name="loss_amount" inputmode="numeric" class="money"></label>
+    <label class="field">مسئول پیگیری<select name="owner"><option value="">مسئول همیشگی کالا</option>{% for b in buyers %}<option value="{{ b.id }}">{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="field">شرح مشکل<input name="problem" required></label>
+  <div class="actions"><button class="btn primary">ثبت</button></div>
+</form>
+</div>
+<section class="card" style="margin-top:16px"><h2>مرجوعی انبار</h2>
+  {% if returns %}<div class="scroll"><table class="t small"><thead><tr><th>شماره</th><th>تاریخ</th><th>نوع</th><th>کالا</th><th>مقدار</th><th>علت</th><th>وضعیت</th><th></th></tr></thead><tbody>
+  {% for r in returns %}<tr><td class="num">{{ r.number|fa }}</td><td class="num">{{ r.date|jd }}</td><td>{{ r.get_kind_display }}{% if r.supplier %}<div class="muted small">{{ r.supplier.name }}</div>{% endif %}</td><td>{{ r.item.name }}</td><td class="num">{{ r.quantity|qty }}</td><td>{{ r.reason }}</td>
+  <td><span class="chip {% if r.status == 'done' %}s-approved{% elif r.status == 'pending' %}s-in_progress{% else %}s-cancelled{% endif %}">{% if r.status == 'done' %}انجام شد{% elif r.status == 'pending' %}منتظر تأیید{% else %}لغو شد{% endif %}</span></td>
+  <td>{% if r.status == 'pending' and is_manager %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="rid" value="{{ r.id }}"><button class="btn primary" name="act" value="done">تأیید</button><button class="btn" name="act" value="cancelled">لغو</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="muted">مرجوعی‌ای نیست.</div>{% endif %}
+  <form method="post" class="form" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="act" value="return">
+    <div class="grid"><label class="field">نوع<select name="kind"><option value="to_supplier">برگشت به تأمین‌کننده</option><option value="from_production">برگشت از تولید به انبار</option></select></label>
+      <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label><label class="field">مقدار<input name="quantity" required inputmode="decimal"></label>
+      <label class="field">تأمین‌کننده (برای برگشت به تأمین‌کننده)<input name="supplier" list="sups"></label><label class="field">علت<input name="reason" required></label></div>
+    <div class="actions"><button class="btn">ثبت مرجوعی</button></div></form>
+</section>
+<datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}تأمین‌کنندگان{% endblock %}
+{% block content %}
+<div class="head"><div><h1>تأمین‌کنندگان</h1><div class="muted">{{ total|fa }} تأمین‌کننده · امتیاز ۱۲ ماه گذشته</div></div><a class="btn primary" href="/suppliers/#form">تأمین‌کننده‌ی جدید</a></div>
+<form class="card filters" method="get"><label class="field grow">جستجو<input name="q" value="{{ q }}" placeholder="نام یا گروه کالایی"></label><button class="btn">جستجو</button></form>
+<div class="split">
+<section class="split-list card scroll" style="max-height:70vh;overflow-y:auto;padding:0"><table class="t small"><thead><tr><th>نام</th><th>گروه</th><th>استعلام</th><th>امتیاز</th></tr></thead><tbody>
+{% for s in rows %}<tr class="link-row{% if cur and cur.id == s.id %} sel-row{% endif %}" onclick="location.href='/suppliers/{{ s.id }}/?q={{ q }}'"><td><a href="/suppliers/{{ s.id }}/?q={{ q }}">{{ s.name }}</a></td><td>{{ s.group|default:"—" }}</td><td class="num">{{ s.n_inq|fa }}</td><td>{% if s.ev.score %}<b>{{ s.ev.score|fa }}</b>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="muted">چیزی پیدا نشد.</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="split-main">
+  {% if cur %}<div class="card"><h2>{{ cur.name }}</h2>
+    <dl class="facts"><div><dt>گروه</dt><dd>{{ cur.group|default:"—" }}</dd></div><div><dt>تلفن</dt><dd class="num">{{ cur.phone|fa|default:"—" }}</dd></div>
+      <div><dt>امتیاز</dt><dd>{% if detail.ev.score %}{{ detail.ev.score|fa }} از ۴{% else %}داده کافی نیست{% endif %}</dd></div>
+      <div><dt>تحویل به‌موقع</dt><dd>{{ detail.ev.on_time|pct }}</dd></div><div><dt>خرابی بار</dt><dd>{{ detail.ev.damage|pct }}</dd></div>
+      <div><dt>نمونه‌ی تأییدشده</dt><dd>{% if detail.ev.samples %}{{ detail.ev.samples_ok|fa }} از {{ detail.ev.samples|fa }}{% else %}—{% endif %}</dd></div>
+      <div><dt>استعلام برنده</dt><dd>{% if detail.ev.inquiries %}{{ detail.ev.won|fa }} از {{ detail.ev.inquiries|fa }}{% else %}—{% endif %}</dd></div></dl></div>
+  <div class="card"><h3>آخرین استعلام‌ها</h3>{% if detail.inquiries %}<div class="scroll"><table class="t small"><thead><tr><th>تاریخ</th><th>کالا</th><th>فی</th><th>پرداخت</th><th>تصمیم</th></tr></thead><tbody>
+    {% for q in detail.inquiries %}<tr><td class="num">{{ q.inquiry_date|jd }}</td><td><a href="/requests/{{ q.request_id }}/">{{ q.request.item.name }}</a></td><td class="num">{{ q.unit_price|money }}</td><td>{{ q.payment_title|fa }}</td><td>{{ q.get_decision_display }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="muted">استعلامی نیست.</div>{% endif %}</div>
+  <div class="card"><h3>آخرین خریدها</h3>{% if detail.purchases %}<div class="scroll"><table class="t small"><thead><tr><th>تاریخ</th><th>کالا</th><th>فی</th><th>مقدار</th></tr></thead><tbody>
+    {% for p in detail.purchases %}<tr><td class="num">{{ p.date|jd }}</td><td>{{ p.item.name }}</td><td class="num">{{ p.unit_price|money }}</td><td class="num">{{ p.quantity|qty }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="muted">خریدی ثبت نشده.</div>{% endif %}</div>
+  {% if detail.samples %}<div class="card"><h3>نمونه‌ها</h3><ul class="timeline">{% for s in detail.samples %}<li><a href="/samples/{{ s.id }}/">{{ s.code }}</a> · {{ s.title }} · {{ s.get_result_display }}</li>{% endfor %}</ul></div>{% endif %}
+  {% endif %}
+  <form method="post" class="card form" id="form">{% csrf_token %}<h2>{% if cur %}ویرایش{% else %}تأمین‌کننده‌ی جدید{% endif %}</h2>
+    <div class="grid"><label class="field">نام<input name="name" value="{{ cur.name|default:'' }}" required></label><label class="field">گروه کالایی<input name="group" value="{{ cur.group|default:'' }}"></label><label class="field">تلفن / موبایل<input name="phone" value="{{ cur.phone|default:'' }}" inputmode="tel"></label></div>
+    <div class="actions"><button class="btn primary">ذخیره</button>{% if cur %}<a class="btn ghost" href="/suppliers/#form">جدید</a>{% endif %}</div></form>
+</section></div>
+{% endblock %}

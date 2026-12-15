@@ -1,0 +1,67 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}ورود بار و کنترل کیفی{% endblock %}
+{% block content %}
+<div class="head"><div><h1>ورود بار و کنترل کیفی</h1><div class="muted">فرم SC-FR-03/01 · پنج مرحله</div></div>
+  <div class="inline"><a class="btn {% if not all %}primary{% endif %}" href="/inbound/">باز</a><a class="btn {% if all %}primary{% endif %}" href="/inbound/?all=1">همه</a></div></div>
+{% if rows %}<div class="card scroll"><table class="t small">
+<thead><tr><th>شماره</th><th>کالا</th><th>تأمین‌کننده</th><th>رسیدن</th><th>وزن خالص</th><th>خرابی</th><th>مرحله</th><th></th></tr></thead>
+<tbody>{% for i in rows %}<tr><td class="num">{{ i.number|fa }}{% if i.order %}<div class="muted small">سفارش {{ i.order.number|fa }}</div>{% endif %}</td><td>{{ i.item.name }}</td><td>{{ i.supplier.name }}</td>
+<td class="num">{{ i.arrived_at|jdt|default:"در راه" }}</td><td class="num">{{ i.net_qty|qty }}</td>
+<td>{% if i.damaged_qty %}<span class="chip {% if i.damage_pct > 2 %}s-rejected{% else %}s-in_progress{% endif %}">{{ i.damage_pct|fa }}٪</span>{% else %}—{% endif %}</td>
+<td>{% if i.stage == 5 %}<span class="chip d-{% if i.decision == 'accepted' %}approved{% elif i.decision == 'concession' %}temporary{% else %}rejected{% endif %}">{{ i.get_decision_display }}</span>{% else %}<span class="chip s-new">{{ i.stage|fa }}. {{ i.get_stage_display }}</span>{% endif %}</td>
+<td><a class="btn ghost" href="/inbound/{{ i.id }}/">{% if i.stage == 5 %}مشاهده{% else %}ادامه{% endif %}</a></td></tr>{% endfor %}</tbody></table></div>
+{% elif not cur %}<div class="empty">باری ثبت نشده.</div>{% endif %}
+
+<form method="post" class="card form" autocomplete="off">{% csrf_token %}
+  <div class="head"><h2>{% if cur %}ورود بار {{ cur.number|fa }} — {{ cur.item.name }} · {{ cur.supplier.name }}{% else %}اعلام بار در راه{% endif %}</h2>
+  {% if cur %}<span class="chip s-new">{% if cur.stage == 5 %}تعیین تکلیف شد{% else %}مرحله‌ی {{ cur.stage|fa }} از ۵{% endif %}</span>{% endif %}</div>
+  <ol class="steps">{% for v, t, done, now in steps %}<li class="{% if done %}done{% elif now %}now{% endif %}"><div class="bar"></div><span>{{ v|fa }}. {{ t }}</span></li>{% endfor %}</ol>
+  {% if not cur %}
+  <div class="grid">
+    <label class="field">از سفارش خرید<select name="order"><option value="">بدون سفارش</option>{% for o in orders %}<option value="{{ o.id }}" {% if request.GET.order == o.id|stringformat:'s' %}selected{% endif %}>{{ o.number|fa }} — {{ o.request.item.name }} — {{ o.inquiry.supplier.name }}</option>{% endfor %}</select></label>
+    <label class="field">کد کالا (اگر بدون سفارش)<input name="item_code" inputmode="numeric"></label>
+    <label class="field">تأمین‌کننده (اگر بدون سفارش)<input name="supplier" list="sups"></label>
+    <label class="field">مقدار سفارش (اگر بدون سفارش)<input name="ordered_qty" inputmode="decimal"></label>
+    <label class="field">تاریخ ورود پیش‌بینی‌شده<input name="expected_date" placeholder="{{ today }}"></label>
+  </div>
+  {% else %}
+  <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۲. انطباق محموله</legend><div class="grid">
+    <label class="field">زمان رسیدن<input name="arrived_at" value="{{ cur.arrived_at|jdt|default:now }}"></label>
+    <label class="field">وزن / تعداد سفارش<input value="{{ cur.ordered_qty|qty }} {{ cur.item.unit }}" disabled></label>
+    <label class="field">وزن ناخالص<input name="gross_qty" value="{{ cur.gross_qty|default_if_none:'' }}" inputmode="decimal"></label>
+    <label class="field">وزن خالص<input name="net_qty" value="{{ cur.net_qty|default_if_none:'' }}" inputmode="decimal"></label>
+    <label class="field">ضایعات / خرابی<input name="damaged_qty" value="{% if cur.damaged_qty %}{{ cur.damaged_qty }}{% endif %}" inputmode="decimal"></label>
+    <label class="field">درصد خرابی بار (خودکار)<input value="{{ cur.damage_pct|fa }}٪" disabled></label>
+    <label class="field">نوع بسته‌بندی<input name="package_type" value="{{ cur.package_type }}" list="packs"></label>
+    <label class="field">تعداد بسته<input name="package_count" value="{{ cur.package_count|default_if_none:'' }}" inputmode="numeric"></label>
+    <label class="field">سری ساخت<input name="batch_no" value="{{ cur.batch_no }}"></label>
+    <label class="field">تاریخ تولید<input name="production_date" value="{{ cur.production_date|jd }}"></label>
+    <label class="field">تاریخ انقضا<input name="expiry_date" value="{{ cur.expiry_date|jd }}"></label>
+    <label class="opt"><input type="checkbox" name="scale" value="1" {% if cur.scale %}checked{% endif %}> با باسکول وزن شد</label>
+  </div></fieldset>
+  <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۳. بررسی ظاهری انبار</legend><div class="grid">
+    <label class="field">وضعیت ظاهری<select name="visual_ok"><option value="">بررسی نشده</option><option value="1" {% if cur.visual_ok == True %}selected{% endif %}>مناسب</option><option value="0" {% if cur.visual_ok == False %}selected{% endif %}>نامناسب</option></select></label>
+    <label class="field">شرح<input name="visual_note" value="{{ cur.visual_note }}"></label></div></fieldset>
+  <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۴. آزمون آزمایشگاه (نتیجه در برابر استاندارد)</legend>
+    {% for t in cur.tests %}<div class="grid"><input name="test_name" value="{{ t.name }}" aria-label="آزمون"><input name="test_result" value="{{ t.result }}" aria-label="نتیجه"><input name="test_standard" value="{{ t.standard }}" aria-label="استاندارد"><select name="test_ok" aria-label="وضعیت"><option value="1" {% if t.ok %}selected{% endif %}>قبول</option><option value="0" {% if not t.ok %}selected{% endif %}>خارج از حد</option></select></div>{% endfor %}
+    {% for i in blank_tests %}<div class="grid"><input name="test_name" placeholder="رطوبت، خاکستر، رنگ مصنوعی، حسی…" aria-label="آزمون"><input name="test_result" placeholder="نتیجه" aria-label="نتیجه"><input name="test_standard" placeholder="مثلاً حداکثر ۱۲٪" aria-label="استاندارد"><select name="test_ok" aria-label="وضعیت"><option value="1">قبول</option><option value="0">خارج از حد</option></select></div>{% endfor %}
+  </fieldset>
+  {% endif %}
+  <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
+  <datalist id="packs"><option value="کیسه کاغذی"><option value="کیسه پلاستیکی"><option value="کارتن"><option value="گونی"><option value="پالت"><option value="رول"></datalist>
+  {% if not cur or cur.stage != 5 %}<div class="actions"><button class="btn primary" name="act" value="save">{% if cur %}ذخیره{% else %}ثبت بار در راه{% endif %}</button></div>{% endif %}
+</form>
+{% if cur %}
+<section class="card"><h2>۵. تصمیم نهایی</h2>
+  {% if cur.stage == 5 %}<div class="alert info">{{ cur.get_decision_display }}{% if cur.decision_note %} — {{ cur.decision_note }}{% endif %} · {{ cur.decided_by.get_full_name|default:cur.decided_by.username }} · {{ cur.decided_at|jdt }}</div>
+  {% elif is_manager %}
+  <form method="post" class="decide">{% csrf_token %}<input type="hidden" name="act" value="decide">
+    <label class="opt"><input type="radio" name="decision" value="accepted" required> تأیید و رسید انبار</label>
+    <label class="opt"><input type="radio" name="decision" value="concession"> مجوز ارفاقی</label>
+    <label class="opt"><input type="radio" name="decision" value="returned"> مرجوعی به تأمین‌کننده</label>
+    <label class="field inline grow">توضیح (برای ارفاق و مرجوعی لازم)<input name="decision_note"></label>
+    <button class="btn primary">ثبت تصمیم</button></form>
+  <div class="muted small" style="margin-top:8px">ضایعات یا مرجوعی، خودکار پرونده‌ی خرابی می‌سازد و در امتیاز تأمین‌کننده حساب می‌شود.</div>
+  {% else %}<div class="muted">تصمیم نهایی با مدیر است.</div>{% endif %}
+</section>{% endif %}
+{% endblock %}

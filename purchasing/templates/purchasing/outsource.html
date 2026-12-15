@@ -1,0 +1,26 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}برون‌سپاری{% endblock %}
+{% block content %}
+<div class="head"><div><h1>برون‌سپاری (آسیاب، پیمانکار)</h1><div class="muted">ارسال کالا به پیمانکار، دریافت، کسر وزن و هزینه‌ی هر کیلو</div></div></div>
+{% if rows %}<div class="card scroll"><table class="t small">
+<thead><tr><th>شماره</th><th>نوع</th><th>پیمانکار</th><th>کالا</th><th>ارسالی</th><th>تاریخ ارسال</th><th>دریافتی</th><th>تاریخ دریافت</th><th>کسر وزن</th><th>هزینه‌ی کل</th><th>هزینه‌ی هر کیلو</th><th></th></tr></thead>
+<tbody>{% for j in rows %}<tr><td class="num">{{ j.number|fa }}</td><td>{{ j.get_kind_display }}</td><td>{{ j.contractor.name }}</td><td>{{ j.item_sent.name }}</td><td class="num">{{ j.qty_sent|qty }}</td><td class="num">{{ j.sent_date|jd }}</td>
+<td class="num">{{ j.qty_received|qty }}</td><td class="num">{{ j.received_date|jd|default:"—" }}</td><td class="num {% if j.loss_pct > 5 %}red{% endif %}">{{ j.loss_pct|pct }}</td><td class="num">{{ j.cost_total|money }}</td><td class="num">{{ j.cost_per_kg|money }}</td>
+<td><a class="btn ghost" href="/outsource/{{ j.id }}/">ویرایش</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">کار برون‌سپاری‌ای ثبت نشده.</div>{% endif %}
+<form method="post" class="card form" autocomplete="off">{% csrf_token %}<h2>{% if cur %}ویرایش کار {{ cur.number|fa }}{% else %}کار جدید{% endif %}</h2>
+  <div class="grid">
+    <label class="field">نوع کار<select name="kind">{% for v, t in kinds %}<option value="{{ v }}" {% if cur.kind == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="field">پیمانکار<input name="contractor" value="{{ cur.contractor.name|default:'' }}" list="sups" required></label>
+    <label class="field">کد کالای ارسالی<input name="item_code" value="{{ cur.item_sent.code|default:'' }}" required inputmode="numeric"></label>
+    <label class="field">مقدار ارسالی<input name="qty_sent" value="{{ cur.qty_sent|default_if_none:'' }}" required inputmode="decimal"></label>
+    <label class="field">تاریخ ارسال<input name="sent_date" value="{% if cur %}{{ cur.sent_date|jd }}{% else %}{{ today }}{% endif %}" required></label>
+    <label class="field">مقدار دریافتی<input name="qty_received" value="{{ cur.qty_received|default_if_none:'' }}" inputmode="decimal"></label>
+    <label class="field">تاریخ دریافت<input name="received_date" value="{{ cur.received_date|jd }}"></label>
+    <label class="field">هزینه‌ی کل (ریال: آسیاب، کیسه، تخلیه، کرایه)<input name="cost_total" value="{{ cur.cost_total|default_if_none:'' }}" inputmode="numeric" class="money"></label>
+    <label class="field">توضیح<input name="note" value="{{ cur.note|default:'' }}"></label>
+  </div>
+  <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
+  <div class="actions"><button class="btn primary">ذخیره</button>{% if cur %}<a class="btn ghost" href="/outsource/">کار جدید</a>{% endif %}</div>
+</form>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}برنامه‌ریزی نیاز مواد{% endblock %}
+{% block content %}
+<div class="head"><div><h1>برنامه‌ریزی نیاز مواد (MRP)</h1><div class="muted">تارگت تولید × فرمول ساخت − موجودی − سفارش در راه + ذخیره‌ی اطمینان</div></div>
+  {% if is_manager %}<div class="inline"><a class="btn" href="/import/">بارگذاری تارگت، BOM و موجودی (اکسل)</a><a class="btn" href="/mrp/plan/">پارامترهای کالا</a></div>{% endif %}</div>
+<form class="card filters" method="get">
+  <label class="field">افق<select name="months">{% for m in month_opts %}<option value="{{ m }}" {% if m == months %}selected{% endif %}>{{ m|fa }} ماه</option>{% endfor %}</select></label>
+  <label class="field">مسئول پیگیری<select name="buyer"><option value="">همه</option>{% for b in buyers %}<option value="{{ b.id }}" {% if g.buyer == b.id|stringformat:'s' %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
+  <label class="field">جستجو<input name="q" value="{{ g.q|default:'' }}" placeholder="نام یا کد کالا"></label>
+  <label class="field">نمایش<select name="short"><option value="1">فقط کالاهای دارای کسری</option><option value="0" {% if g.short == '0' %}selected{% endif %}>همه‌ی کالاها</option></select></label>
+  <label class="opt"><input type="checkbox" name="rop" value="1" {% if g.rop == '1' %}checked{% endif %}> فقط زیر نقطه‌ی سفارش</label>
+  <button class="btn">نمایش</button>
+</form>
+{% if not rows %}<div class="empty">ردیفی نیست. تارگت تولید، فرمول ساخت و موجودی را از «ورود از اکسل» (فایل Master MRP) بارگذاری کنید.</div>{% else %}
+<div class="muted small" style="margin-bottom:6px">{{ total|fa }} قلم{% if total > 400 %}؛ ۴۰۰ قلم اول نشان داده شده{% endif %}</div>
+<div class="card scroll"><table class="t small">
+  <thead><tr><th>کالا</th><th>موجودی</th><th>میانگین مصرف ماهانه</th><th>حداکثر مصرف ماهانه</th><th>لیدتایم</th><th>نقطه‌ی سفارش</th><th>در راه</th>
+    {% for l in labels %}<th>نیاز {{ l }}</th>{% endfor %}<th>کسری</th><th>پیشنهاد سفارش</th><th>مسئول</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td>{{ r.item.name }}<div class="muted small num">{{ r.item.code|fa }} · {{ r.item.unit }}</div></td>
+    <td class="num">{{ r.stock|qty }}<div>{% if r.rop %}{% if r.below_rop %}<span class="chip s-rejected">زیر نقطه‌ی سفارش</span>{% else %}<span class="chip s-approved">بالای نقطه</span>{% endif %}{% endif %}</div></td>
+    <td class="num">{{ r.plan.avg_monthly_use|qty }}</td><td class="num">{{ r.plan.max_monthly_use|qty }}</td><td class="num">{{ r.plan.lead_time_days|fa }} روز</td>
+    <td class="num">{{ r.rop|qty }}<div class="muted small">ذخیره {{ r.safety|qty }}</div></td><td class="num">{{ r.on_order|qty }}</td>
+    {% for n in r.needs %}<td class="num">{{ n|qty }}</td>{% endfor %}
+    <td class="num red"><b>{{ r.shortage|qty }}</b></td>
+    <td class="num"><b>{{ r.suggested|qty }}</b>{% if r.packs %}<div class="muted small">{{ r.packs|fa }} {{ r.plan.pack_title|default:"بسته" }}</div>{% endif %}</td>
+    <td>{{ r.item.default_assignee.last_name|default:"—" }}</td>
+    <td>{% if r.has_request %}<span class="chip s-in_progress">درخواست باز</span>{% elif is_manager and r.suggested %}<a class="btn" href="/requests/new/?code={{ r.item.code }}&qty={{ r.suggested }}">درخواست خرید</a>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+<div class="alert info">نقطه‌ی سفارش = میانگین مصرف روزانه × لیدتایم + ذخیره‌ی اطمینان؛ ذخیره‌ی اطمینان = (حداکثر − میانگین مصرف روزانه) × لیدتایم، یا مقدار دستی. پیشنهاد سفارش به حداقل سفارش و اندازه‌ی بسته گرد می‌شود.</div>
+{% endblock %}

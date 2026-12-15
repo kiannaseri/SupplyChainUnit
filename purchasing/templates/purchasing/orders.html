@@ -1,0 +1,55 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}سفارش خرید و پیگیری{% endblock %}
+{% block content %}
+<div class="head"><h1>سفارش خرید و پیگیری</h1><span class="muted">سفارش از استعلامِ تأییدشده‌ی مدیر ساخته می‌شود</span></div>
+<div class="split">
+  <aside class="split-list">
+    <form method="get" class="inline" style="margin-bottom:8px"><input name="q" value="{{ q }}" placeholder="کالا، تأمین‌کننده یا شماره" aria-label="جستجو"><input type="hidden" name="status" value="{{ status }}"></form>
+    <div class="tabs"><a class="tab {% if status == 'open' %}on{% endif %}" href="?status=open">باز</a><a class="tab {% if status == 'done' %}on{% endif %}" href="?status=done">رسیده / بسته</a><a class="tab {% if status == 'all' %}on{% endif %}" href="?status=all">همه</a></div>
+    {% if not rows %}<div class="empty">سفارشی نیست. با تأیید استعلام توسط مدیر، سفارش اینجا می‌آید.</div>{% endif %}
+    {% for o in rows %}<a class="item-card{% if cur and cur.id == o.id %} on{% endif %}" href="/orders/{{ o.id }}/?status={{ status }}">
+      <div class="row"><span class="num muted">{{ o.number|fa }}</span>
+      {% if o.delay and o.delay > 0 %}<span class="chip s-rejected">{{ o.delay|fa }} روز تأخیر</span>{% elif o.is_open %}<span class="chip s-in_progress">{{ o.get_stage_display }}</span>{% else %}<span class="chip s-approved">{{ o.get_stage_display }}</span>{% endif %}</div>
+      <b>{{ o.request.item.name }}</b><div class="muted small">{{ o.inquiry.supplier.name }} · {{ o.request.assignee.last_name }}</div></a>{% endfor %}
+  </aside>
+  <section class="split-main">
+  {% if not cur %}<div class="empty">یک سفارش را از فهرست انتخاب کنید.</div>{% else %}
+    <div class="card">
+      <div class="muted small">سفارش {{ cur.number|fa }} · از درخواست <a href="/requests/{{ cur.request_id }}/">{{ cur.request.number|fa }}</a></div>
+      <h2>{{ cur.request.item.name }}</h2>
+      <dl class="facts">
+        <div><dt>مقدار</dt><dd>{{ cur.request.quantity|qty }} {{ cur.request.unit }}</dd></div>
+        <div><dt>رسیده</dt><dd>{{ cur.received_qty|qty }}</dd></div>
+        <div><dt>تأمین‌کننده</dt><dd>{{ cur.inquiry.supplier.name }}</dd></div>
+        <div><dt>فی (ریال)</dt><dd>{{ cur.inquiry.unit_price|money }}</dd></div>
+        <div><dt>پرداخت</dt><dd>{{ cur.inquiry.payment_title|fa }}</dd></div>
+        <div><dt>زمان تحویل</dt><dd>{{ cur.inquiry.delivery_workdays|fa }} روز کاری <small class="muted">{{ cur.inquiry.get_delivery_basis_display }}</small></dd></div>
+        <div><dt>شروع شمارش</dt><dd>{{ cur.basis_date|jd|default:"ثبت نشده" }}</dd></div>
+        <div><dt>موعد تحویل</dt><dd class="{% if cur.delay and cur.delay > 0 %}red{% endif %}">{{ cur.expected_date|jd|default:"—" }}{% if cur.delay and cur.delay > 0 %} ({{ cur.delay|fa }} روز تأخیر){% endif %}</dd></div>
+      </dl>
+      <ol class="steps">{% for v, t, done, now in stages %}<li class="{% if done %}done{% elif now %}now{% endif %}"><div class="bar"></div><span>{{ t }}</span></li>{% endfor %}</ol>
+    </div>
+    {% if cur.is_open %}
+    <form method="post" class="card form">{% csrf_token %}<h2>ثبت پیگیری</h2>
+      <div class="grid">
+        <label class="field">مرحله‌ی جدید<select name="stage"><option value="">فقط یادداشت</option>{% for v, t in stage_choices %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+        <label class="field">یادداشت امروز<input name="note"></label>
+        <label class="field">مقدار رسیده (اگر رسید)<input name="received_qty" inputmode="decimal"></label>
+        <label class="field">ددلاین پیگیری بعدی (یادآوری سر ساعت)<input name="next_due" value="{{ default_due }}" placeholder="۱۴۰۵/۰۹/۲۵ ۱۰:۰۰"></label>
+        <label class="field">تاریخ «{{ cur.inquiry.get_delivery_basis_display }}» (برای محاسبه‌ی موعد)<input name="basis_date" placeholder="۱۴۰۵/۰۹/۲۴" inputmode="numeric"></label>
+      </div>
+      <div class="actions"><button class="btn primary">ثبت و تنظیم یادآوری</button></div>
+    </form>{% endif %}
+    <div class="card"><h2>گزارش پیگیری</h2>
+      {% if not log %}<div class="muted">هنوز پیگیری‌ای ثبت نشده.</div>{% else %}<ul class="timeline">{% for f in log %}<li><span class="muted small num">{{ f.created_at|jdt }}</span>
+      {% if f.stage %}<b>← {% for v, t in stage_choices %}{% if v == f.stage %}{{ t }}{% endif %}{% endfor %}</b>{% endif %} {{ f.note|fa }}
+      {% if f.received_qty %} · رسیده {{ f.received_qty|qty }}{% endif %}{% if f.next_due %} <span class="amber small">· پیگیری بعدی {{ f.next_due|jdt }}</span>{% endif %}
+      <span class="muted small">— {{ f.user.get_full_name|default:f.user.username }}</span></li>{% endfor %}</ul>{% endif %}</div>
+    <div class="card"><h2>مقایسه‌ی استعلام‌های این درخواست</h2><div class="scroll"><table class="t small"><thead><tr><th>تأمین‌کننده</th><th>فی</th><th>پرداخت</th><th>کرایه</th><th>تحویل</th><th>تصمیم</th></tr></thead><tbody>
+      {% for q in quotes %}<tr><td>{{ q.supplier.name }}</td><td class="num">{{ q.unit_price|money }}</td><td>{{ q.payment_title|fa }}</td><td>{% if q.has_freight %}{{ q.freight_per_kg|money }}/کیلو{% else %}ندارد{% endif %}</td><td>{{ q.delivery_workdays|fa }} روز</td><td><span class="chip d-{{ q.decision }}">{{ q.get_decision_display }}</span></td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card"><div class="head"><h2>ورود بار این سفارش</h2>{% if cur.is_open %}<a class="btn" href="/inbound/?order={{ cur.id }}">اعلام بار در راه</a>{% endif %}</div>
+      {% if not inbounds %}<div class="muted">باری ثبت نشده.</div>{% else %}<ul class="timeline">{% for i in inbounds %}<li><a href="/inbound/{{ i.id }}/">ورود بار {{ i.number|fa }}</a> · {{ i.get_stage_display }} {% if i.decision %}· {{ i.get_decision_display }}{% endif %}</li>{% endfor %}</ul>{% endif %}</div>
+  {% endif %}
+  </section>
+</div>
+{% endblock %}

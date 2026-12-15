@@ -1,9 +1,31 @@
 from django.urls import path
 
 from . import views as v
+from . import views_ops as o
 
 urlpatterns = [
     path("", v.home, name="home"),
+    path("dashboard/", o.dashboard, name="dashboard"),
+    path("mrp/", o.mrp_page, name="mrp"),
+    path("mrp/plan/", o.plan_page, name="plan"),
+    path("inquiries/", o.inquiries_page, name="inquiries"),
+    path("orders/", o.orders_page, name="orders"),
+    path("orders/<int:pk>/", o.orders_page, name="order"),
+    path("samples/", o.samples_page, name="samples"),
+    path("samples/<int:pk>/", o.samples_page, name="sample"),
+    path("inbound/", o.inbound_page, name="inbound"),
+    path("inbound/<int:pk>/", o.inbound_page, name="inbound_one"),
+    path("defects/", o.defects_page, name="defects"),
+    path("defects/<int:pk>/", o.defects_page, name="defect"),
+    path("outsource/", o.outsource_page, name="outsource"),
+    path("outsource/<int:pk>/", o.outsource_page, name="outsource_one"),
+    path("suppliers/", o.suppliers_page, name="suppliers"),
+    path("suppliers/<int:pk>/", o.suppliers_page, name="supplier"),
+    path("evaluation/", o.evaluation_page, name="evaluation"),
+    path("work-report/", o.work_report_page, name="work_report"),
+    path("reminders/", o.reminders_page, name="reminders"),
+    path("reminders/<int:pk>/", o.reminders_page, name="reminder"),
+    path("reports/", o.reports_page, name="reports"),
     path("requests/", v.request_list, name="requests"),
     path("requests/new/", v.request_new, name="request_new"),
     path("requests/<int:pk>/", v.request_detail, name="request_detail"),

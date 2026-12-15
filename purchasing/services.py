@@ -227,6 +227,9 @@ def decide(user, q, data):
             "item": r.item, "date": q.decision_date, "supplier_name": q.supplier.name, "unit_price": q.unit_price, "quantity": r.quantity,
             "freight_per_unit": q.freight_per_kg if q.has_freight else None, "payment": q.payment_title, "source": "inquiry"})
         r.status = Request.Status.APPROVED
+        r.save(update_fields=["status"])
+        from .ops import create_order
+        create_order(q)
     elif d == "temporary":
         r.status = Request.Status.TEMPORARY
     elif not r.inquiries.filter(decision__in=("", "temporary")).exists():

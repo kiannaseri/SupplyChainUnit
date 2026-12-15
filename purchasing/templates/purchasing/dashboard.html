@@ -1,0 +1,38 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}داشبورد تأمین{% endblock %}
+{% block content %}
+<div class="head"><div><h1>داشبورد تأمین</h1><div class="muted">وضعیت امروز · {{ today|fa }}</div></div>
+  <div class="inline">{% if is_manager %}<a class="btn" href="/requests/new/">درخواست جدید</a>{% endif %}<a class="btn primary" href="/mrp/">اجرای MRP</a></div></div>
+{% for r in reminders %}
+<div class="reminder-bar" role="alert"><b>یادآوری · {{ r.due_at|jdt }}</b><span class="grow">{{ r.title|fa }}</span>
+  <form method="post" action="/reminders/{{ r.id }}/">{% csrf_token %}<input type="hidden" name="back" value="/dashboard/"><button class="btn primary" name="act" value="done">انجام شد</button>
+  <button class="btn" name="act" value="snooze" onclick="this.form.minutes.value=60">۱ ساعت بعد</button><input type="hidden" name="minutes" value="60"></form>
+  {% if r.link %}<a href="{{ r.link }}">باز کردن</a>{% endif %}</div>
+{% endfor %}
+<div class="kpis">
+  <a class="kpi" href="/requests/?status=open"><div class="l">درخواست‌های باز</div><div class="v">{{ k_open|fa }}</div><div class="n">در دست کارشناس‌ها</div></a>
+  <a class="kpi" href="/requests/?status=waiting"><div class="l">منتظر تأیید مدیر</div><div class="v amber">{{ k_waiting|fa }}</div><div class="n">استعلام فرستاده‌شده</div></a>
+  <a class="kpi" href="/orders/"><div class="l">سفارش‌های عقب‌افتاده</div><div class="v red">{{ k_late|fa }}</div><div class="n">بیش از موعد تحویل</div></a>
+  <a class="kpi" href="/mrp/"><div class="l">کالاهای دارای کسری</div><div class="v red">{{ k_short|fa }}</div><div class="n">تا ۳ ماه آینده</div></a>
+  <a class="kpi" href="/samples/?result="><div class="l">نمونه‌های منتظر آزمون</div><div class="v">{{ k_samples|fa }}</div></a>
+  <a class="kpi" href="/inbound/"><div class="l">بار منتظر کنترل کیفی</div><div class="v">{{ k_inbound|fa }}</div></a>
+  <a class="kpi" href="/defects/"><div class="l">پرونده‌ی خرابی باز</div><div class="v amber">{{ k_defects|fa }}</div></a>
+</div>
+<div class="cols2">
+  <section class="card"><div class="head"><h2>درخواست‌های فوری و باز</h2><a href="/requests/">همه</a></div>
+    {% if not urgent %}<div class="muted">درخواست بازی نیست.</div>{% else %}<div class="scroll"><table class="t small"><thead><tr><th>شماره</th><th>کالا</th><th>میزان</th><th>مسئول</th><th>وضعیت</th></tr></thead><tbody>
+    {% for r in urgent %}<tr><td><a href="/requests/{{ r.id }}/">{{ r.number|fa }}</a> <span class="chip p{{ r.priority }}">{{ r.get_priority_display }}</span></td><td>{{ r.item.name }}</td><td class="num">{{ r.quantity|qty }} {{ r.unit }}</td><td>{{ r.assignee.get_full_name|default:r.assignee.username }}</td><td><span class="chip s-{{ r.status }}">{{ r.get_status_display }}</span></td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}</section>
+  <section class="card"><h2>کار باز هر مسئول پیگیری</h2>
+    {% for x in load %}<div style="margin-bottom:12px"><div class="inline" style="justify-content:space-between"><span>{{ x.user.get_full_name|default:x.user.username }}</span><span class="muted small">{{ x.n|fa }} درخواست · {{ x.o|fa }} سفارش باز</span></div>
+    <div class="meter"><span style="width: {% widthratio x.n 20 100 %}%"></span></div></div>{% endfor %}</section>
+  <section class="card"><div class="head"><h2>کسری‌های فوری</h2><a href="/mrp/">همه در MRP</a></div>
+    {% if not short %}<div class="muted">کسری‌ای نیست (یا تارگت و موجودی وارد نشده).</div>{% else %}<div class="scroll"><table class="t small"><thead><tr><th>کالا</th><th>موجودی</th><th>کسری</th><th>خریدار</th><th>وضعیت</th></tr></thead><tbody>
+    {% for r in short %}<tr><td>{{ r.item.name }}</td><td class="num">{{ r.stock|qty }}</td><td class="num red"><b>{{ r.shortage|qty }}</b> {{ r.item.unit }}</td><td>{{ r.item.default_assignee.last_name|default:"—" }}</td><td>{% if r.has_request %}<span class="chip s-in_progress">درخواست باز</span>{% else %}<span class="chip s-rejected">بدون درخواست</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}</section>
+  <section class="card"><div class="head"><h2>سفارش‌های عقب‌افتاده</h2><a href="/orders/">همه</a></div>
+    {% if not late %}<div class="muted">سفارش عقب‌افتاده‌ای نیست.</div>{% else %}<ul class="timeline">{% for o in late %}<li><a href="/orders/{{ o.id }}/">سفارش {{ o.number|fa }}</a> · {{ o.request.item.name }} · {{ o.inquiry.supplier.name }} — <span class="red">موعد {{ o.expected_date|jd }}</span></li>{% endfor %}</ul>{% endif %}</section>
+  <section class="card"><h2>آخرین رویدادها</h2>
+    {% if not events %}<div class="muted">رویدادی نیست.</div>{% else %}<ul class="timeline">{% for n in events %}<li><span class="muted small num">{{ n.created_at|jdt }}</span> <a href="/notifications/{{ n.id }}/">{{ n.text|fa }}</a></li>{% endfor %}</ul>{% endif %}</section>
+</div>
+{% endblock %}

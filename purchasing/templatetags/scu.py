@@ -34,3 +34,18 @@ def qty(v):
     s = format(v.normalize(), "f") if hasattr(v, "normalize") else str(v)
     whole, _, frac = s.partition(".")
     return jdate.fa(f"{int(whole):,}".replace(",", "٬") + (f"٫{frac}" if frac else ""))
+
+
+@register.filter
+def split_pairs(v):
+    return [tuple(p.split(":", 1)) for p in v.split(",")]
+
+
+@register.filter
+def pct(v):
+    return "—" if v is None else jdate.fa(v) + "٪"
+
+
+@register.filter
+def get_item(d, k):
+    return d.get(k) if hasattr(d, "get") else None

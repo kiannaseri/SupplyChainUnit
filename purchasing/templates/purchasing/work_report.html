@@ -1,0 +1,22 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}گزارش کار روزانه{% endblock %}
+{% block content %}
+<div class="head"><div><h1>گزارش کار روزانه</h1><div class="muted">خودکار از استعلام‌ها، پیگیری‌ها، خرابی‌ها و یادآوری‌های انجام‌شده</div></div></div>
+<form class="card filters" method="get"><label class="field">تاریخ<input name="date" value="{{ day|fa }}"></label>
+  {% if is_manager %}<label class="field">کارشناس<select name="user"><option value="">خودم</option>{% for b in buyers %}<option value="{{ b.id }}" {% if who.id == b.id %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="btn">نمایش</button></form>
+<div class="kpis"><div class="kpi"><div class="l">کار ثبت‌شده</div><div class="v">{{ entries|length|add:0|fa }}</div></div>
+  <div class="kpi"><div class="l">کار دستی</div><div class="v">{{ wr.extra|length|default:0|fa }}</div></div>
+  <div class="kpi"><div class="l">یادآوری انجام‌نشده</div><div class="v {% if missed %}red{% endif %}">{{ missed|fa }}</div></div>
+  <div class="kpi"><div class="l">وضعیت</div><div class="v" style="font-size:18px">{% if wr.submitted_at %}<span class="green">ارسال شد</span>{% else %}پیش‌نویس{% endif %}</div></div></div>
+<section class="card"><h2>کارهای {{ who.get_full_name|default:who.username }} — {{ day|fa }}</h2>
+{% if not entries and not wr.extra %}<div class="muted">کاری ثبت نشده.</div>{% else %}<div class="scroll"><table class="t small">
+<thead><tr><th>ساعت</th><th>درخواست / سفارش / کالا</th><th>اقدام</th><th>نتیجه</th><th></th></tr></thead><tbody>
+{% for e in entries %}<tr><td class="num">{{ e.at|fa }}</td><td>{{ e.subject|fa }}</td><td>{{ e.action }}</td><td>{{ e.result|fa }}</td><td></td></tr>{% endfor %}
+{% for e in wr.extra %}<tr><td class="num">{{ e.at|fa|default:"—" }}</td><td colspan="3">{{ e.text }}</td><td>{% if mine and not wr.submitted_at %}<form method="post">{% csrf_token %}<button class="btn ghost" name="remove" value="{{ forloop.counter0 }}">حذف</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if mine and not wr.submitted_at %}<form method="post" class="actions">{% csrf_token %}<input name="at" type="time" style="width:110px" aria-label="ساعت"><input name="text" class="grow" placeholder="کار دیگری که امروز انجام دادی…" aria-label="کار دیگر" style="flex:1 1 260px;width:auto">
+<button class="btn">افزودن</button><button class="btn primary" name="submit" value="1">ارسال گزارش به مدیر</button></form>{% endif %}
+</section>
+{% if status %}<section class="card"><h2>وضعیت ارسال امروز</h2><div class="inline">{% for u, s in status %}<a href="?user={{ u.id }}&date={{ day }}"><span class="chip {% if s == 'submitted' %}s-approved{% elif s == 'draft' %}s-cancelled{% else %}s-rejected{% endif %}">{{ u.get_full_name|default:u.username }} · {% if s == 'submitted' %}ارسال شد{% elif s == 'draft' %}پیش‌نویس{% else %}ارسال نشده{% endif %}</span></a>{% endfor %}</div></section>{% endif %}
+{% endblock %}

@@ -18,8 +18,7 @@
       const r = await fetch(`/notifications/poll/?after=${last}`, { credentials: "same-origin" });
       if (!r.ok) return;
       const d = await r.json();
-      badge.hidden = !d.unread;
-      badge.textContent = fa(d.unread);
+      for (const b of [badge, $("#badge2")]) { if (b) { b.hidden = !d.unread; b.textContent = fa(d.unread); } }
       if (d.items.length) {
         d.items.forEach(show);
         last = d.items[d.items.length - 1].id;

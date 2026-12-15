@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from . import jdate
 from . import services as s
 from .excel_import import import_workbook
-from .models import Inquiry, Notification, PurchaseRecord, Request, Supplier
+from .models import Inquiry, Item, Notification, PurchaseRecord, Request, Supplier
 
 STATIC = Path(__file__).resolve().parent / "static" / "purchasing"
 
@@ -28,7 +28,7 @@ def manager_only(fn):
 
 @login_required
 def home(request):
-    return redirect("requests")
+    return redirect("dashboard")
 
 
 @login_required
@@ -61,6 +61,11 @@ def _request_form(request, r=None):
     init = data or ({"code": r.item.code, "name": r.item.name, "unit": r.unit, "need_date": jdate.fmt(r.need_date),
                      "quantity": jdate.fa(r.quantity.normalize()), "assignee": str(r.assignee_id), "priority": str(r.priority),
                      "description": r.description} if r else {"need_date": jdate.today_str(), "priority": "3"})
+    if not r and data is None and request.GET.get("code"):
+        it = Item.objects.filter(code=jdate.latin(request.GET["code"])).first()
+        if it:
+            init.update({"code": it.code, "name": it.name, "unit": it.unit, "quantity": jdate.latin(request.GET.get("qty") or ""),
+                         "assignee": str(it.default_assignee_id or "")})
     return render(request, "purchasing/request_form.html", {"r": r, "f": init, "buyers": s.buyers(), "priorities": Request.Priority.choices})
 
 
@@ -198,6 +203,8 @@ def notifications(request):
 
 @login_required
 def notifications_poll(request):
+    from .ops import fire_due
+    fire_due(request.user)
     after = request.GET.get("after") or "0"
     qs = Notification.objects.filter(user=request.user, read_at__isnull=True)
     new = qs.filter(id__gt=int(after) if after.isdigit() else 0).order_by("id")[:10]

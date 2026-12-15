@@ -1,0 +1,24 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}پارامترهای کالا{% endblock %}
+{% block content %}
+<div class="head"><h1>پارامترهای برنامه‌ریزی کالا</h1></div>
+<form class="card filters" method="get"><label class="field">کد کالا<input name="code" value="{{ code }}" inputmode="numeric" required></label><button class="btn">باز کردن</button></form>
+{% if code and not item %}<div class="alert error">این کد کالا پیدا نشد.</div>{% endif %}
+{% if item %}
+<form method="post" class="card form">{% csrf_token %}<input type="hidden" name="item_code" value="{{ item.code }}">
+  <h2>{{ item.name }} <small class="muted num">{{ item.code|fa }} · {{ item.unit }}</small></h2>
+  <div class="grid">
+    <label class="field">موجودی<input name="stock" value="{{ plan.stock|default:'' }}" inputmode="decimal"></label>
+    <label class="field">میانگین مصرف ماهانه<input name="avg_monthly_use" value="{{ plan.avg_monthly_use|default:'' }}" inputmode="decimal"></label>
+    <label class="field">حداکثر مصرف ماهانه<input name="max_monthly_use" value="{{ plan.max_monthly_use|default:'' }}" inputmode="decimal"></label>
+    <label class="field">لیدتایم (روز)<input name="lead_time_days" value="{{ plan.lead_time_days|default:'7' }}" inputmode="numeric"></label>
+    <label class="field">حداقل سفارش<input name="min_order_qty" value="{{ plan.min_order_qty|default:'' }}" inputmode="decimal"></label>
+    <label class="field">مقدار هر بسته<input name="pack_size" value="{{ plan.pack_size|default:'' }}" inputmode="decimal"></label>
+    <label class="field">نام بسته (کیسه، کارتن، رول)<input name="pack_title" value="{{ plan.pack_title|default:'' }}"></label>
+    <label class="field">ذخیره‌ی اطمینان دستی (خالی = خودکار)<input name="safety_stock" value="{{ plan.safety_stock|default:'' }}" inputmode="decimal"></label>
+    <label class="field">مسئول پیگیری<select name="buyer"><option value="">—</option>{% for b in buyers %}<option value="{{ b.id }}" {% if item.default_assignee_id == b.id %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
+  </div>
+  {% if rop %}<div class="alert info">نقطه‌ی سفارش فعلی: <b>{{ rop.0|qty }}</b> · ذخیره‌ی اطمینان: {{ rop.1|qty }} {{ item.unit }}</div>{% endif %}
+  <div class="actions"><button class="btn primary">ذخیره</button></div>
+</form>{% endif %}
+{% endblock %}

@@ -22,6 +22,18 @@ Alerts: bell with unread count, an alert card and a tone within 30 seconds, and 
 device. Items, suppliers and purchase history can be loaded from the company's Excel files (header rows are detected; bank
 details, national ids and addresses are never read).
 
+## All tabs (right-hand sidebar, same layout as the approved design)
+
+Dashboard · MRP (need = production target × BOM − stock − on order + safety stock; reorder point; rounded to MOQ/pack; one
+click turns a shortage into a purchase request) · Purchase requests · Price inquiries · Purchase orders and follow-up (expected
+date from the delivery basis in working days, delay counter, follow-up log with reminders) · Samples and tests · Inbound and
+quality control (5 steps, damage %, final decision by the manager; damage and returns open a defect file automatically) ·
+Damage and returns (defect follow-up with deadlines, warehouse returns) · Outsourcing (mill / contractor: weight loss and cost
+per kg) · Suppliers · Performance (supplier and buyer scores, adjustable weights) · Daily work report (built automatically from
+the day's work) · Reminders and alerts (calendar; fires on time in the app and as a device notification) · Reports (about 20
+charts on one filter). Tools: new request, purchase history, item parameters (stock, average/max monthly use, lead time, MOQ),
+Excel import.
+
 Accounts created on first run: `tadayon` (manager), `pourhasan`, `akhavan`, `alipour` (buyers). Random first passwords are
 printed once and saved to `data/initial-passwords.txt` on that computer only.
 

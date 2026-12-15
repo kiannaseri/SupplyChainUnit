@@ -1,0 +1,33 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}ارزیابی عملکرد{% endblock %}
+{% block content %}
+<div class="head"><div><h1>ارزیابی عملکرد</h1><div class="muted">خودکار از استعلام‌ها، سفارش‌ها، نمونه‌ها، ورود بار، یادآوری‌ها و گزارش کار</div></div>
+  <div class="tabs"><a class="tab {% if tab == 's' %}on{% endif %}" href="?tab=s&from={{ fr }}&to={{ to }}">تأمین‌کنندگان</a><a class="tab {% if tab == 'b' %}on{% endif %}" href="?tab=b&from={{ fr }}&to={{ to }}">کارشناسان خرید</a></div></div>
+<form class="card filters" method="get"><input type="hidden" name="tab" value="{{ tab }}"><label class="field">از تاریخ<input name="from" value="{{ fr|fa }}"></label><label class="field">تا تاریخ<input name="to" value="{{ to|fa }}"></label><button class="btn">نمایش</button></form>
+{% if tab == 's' %}
+<section class="card"><div class="head"><h2>ارزیابی تأمین‌کنندگان</h2><span class="muted small">وزن‌ها: تحویل {{ st.w_on_time|fa }}٪ · کیفیت {{ st.w_quality|fa }}٪ · خرابی {{ st.w_damage|fa }}٪ · قیمت {{ st.w_price|fa }}٪</span></div>
+{% if not sups %}<div class="muted">در این بازه داده‌ای نیست.</div>{% else %}<div class="scroll"><table class="t small">
+<thead><tr><th>تأمین‌کننده</th><th>استعلام (برنده)</th><th>سفارش</th><th>تحویل به‌موقع</th><th>میانگین تأخیر</th><th>نمونه‌ی تأییدشده</th><th>خرابی بار</th><th>قیمت نسبت به رقبا</th><th>خرید (ریال)</th><th>امتیاز</th></tr></thead>
+<tbody>{% for r in sups %}<tr><td><a href="/suppliers/{{ r.id }}/">{{ r.name }}</a></td><td class="num">{{ r.inquiries|fa }} ({{ r.won|fa }})</td><td class="num">{{ r.orders|fa }}</td><td class="num">{{ r.on_time|pct }}</td>
+<td class="num">{% if r.late is not None %}{{ r.late|fa }} روز{% else %}—{% endif %}</td><td class="num">{% if r.samples %}{{ r.samples_ok|fa }} از {{ r.samples|fa }}{% else %}—{% endif %}</td>
+<td>{% if r.damage is not None %}<span class="chip {% if r.damage > st.damage_limit %}s-rejected{% else %}s-approved{% endif %}">{{ r.damage|fa }}٪</span>{% else %}—{% endif %}</td>
+<td class="num">{% if r.price is None %}—{% elif r.price > 0 %}{{ r.price|fa }}٪ گران‌تر{% elif r.price < 0 %}{{ r.price|cut:'-'|fa }}٪ ارزان‌تر{% else %}هم‌قیمت{% endif %}</td><td class="num">{{ r.spend|money }}</td>
+<td>{% if r.score %}<b>{{ r.score|fa }} از ۴</b>{% else %}<span class="muted small">داده کافی نیست</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+{% if is_manager %}<form method="post" class="card form">{% csrf_token %}<input type="hidden" name="act" value="weights"><h2>وزن معیارها (جمع ۱۰۰)</h2>
+<div class="grid"><label class="field">تحویل به‌موقع<input name="w_on_time" value="{{ st.w_on_time }}"></label><label class="field">کیفیت (نمونه)<input name="w_quality" value="{{ st.w_quality }}"></label><label class="field">خرابی بار<input name="w_damage" value="{{ st.w_damage }}"></label><label class="field">قیمت<input name="w_price" value="{{ st.w_price }}"></label><label class="field">سقف مجاز خرابی (٪)<input name="damage_limit" value="{{ st.damage_limit }}"></label></div>
+<div class="actions"><button class="btn">ذخیره</button></div></form>{% endif %}
+{% else %}
+<section class="card"><h2>ارزیابی کارشناسان خرید</h2><div class="scroll"><table class="t small">
+<thead><tr><th>کارشناس</th><th>درخواست باز</th><th>درخواست در بازه</th><th>میانگین زمان پاسخ</th><th>سفارش</th><th>تأمین به‌موقع</th><th>ددلاین ازدست‌رفته</th><th>گزارش کار</th><th>نمره‌ی مدیر</th><th>امتیاز</th></tr></thead>
+<tbody>{% for b in buys %}<tr><td>{{ b.user.get_full_name|default:b.user.username }}</td><td class="num">{{ b.open|fa }}</td><td class="num">{{ b.requests|fa }}</td><td class="num">{% if b.avg_response is not None %}{{ b.avg_response|fa }} روز{% else %}—{% endif %}</td>
+<td class="num">{{ b.orders|fa }}</td><td class="num">{{ b.on_time|pct }}</td><td>{% if b.missed %}<span class="chip {% if b.missed >= 3 %}s-rejected{% else %}s-in_progress{% endif %}">{{ b.missed|fa }}</span>{% else %}۰{% endif %}</td>
+<td class="num">{{ b.reports|fa }} از {{ b.working|fa }} روز</td><td>{% if b.rating %}{{ b.rating.score|fa }} از ۴{% if b.rating.note %}<div class="muted small">{{ b.rating.note }}</div>{% endif %}{% else %}—{% endif %}</td>
+<td>{% if b.score %}<b>{{ b.score|fa }} از ۴</b>{% else %}<span class="muted small">داده کافی نیست</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<div class="muted small" style="margin-top:8px">امتیاز: تأمین به‌موقع ۳۰٪، سرعت پاسخ به درخواست ۲۰٪، رعایت ددلاین ۲۰٪، گزارش کار ۱۵٪، نمره‌ی مدیر ۱۵٪.</div></section>
+{% if is_manager %}<form method="post" class="card form">{% csrf_token %}<input type="hidden" name="act" value="rate"><h2>نمره‌ی کیفی این ماه</h2>
+<div class="grid"><label class="field">کارشناس<select name="buyer">{% for b in buys %}<option value="{{ b.user.id }}">{{ b.user.get_full_name|default:b.user.username }}</option>{% endfor %}</select></label>
+<label class="field">نمره<select name="score"><option value="4">۴ — عالی</option><option value="3">۳ — خوب</option><option value="2">۲ — متوسط</option><option value="1">۱ — ضعیف</option></select></label><label class="field">یادداشت<input name="note"></label></div>
+<div class="actions"><button class="btn primary">ثبت</button></div></form>{% endif %}
+{% endif %}
+{% endblock %}

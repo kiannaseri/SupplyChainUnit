@@ -9,35 +9,48 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="{% static 'purchasing/icons/icon-192.png' %}">
 <link rel="icon" href="{% static 'purchasing/icons/icon-192.png' %}">
-<link rel="stylesheet" href="{% static 'purchasing/app.css' %}">
+<link rel="stylesheet" href="{% static 'purchasing/app.css' %}?v=2">
 <title>{% block title %}واحد تأمین و خرید{% endblock %}</title>
 </head>
 <body>
 {% if user.is_authenticated %}
-<header class="top">
-  <a class="brand" href="/">واحد تأمین و خرید</a>
-  <nav class="menu" aria-label="منو">
-    <a href="/requests/" class="{% if request.path|slice:':9' == '/requests' and request.path != '/requests/new/' %}on{% endif %}">{% if is_manager %}درخواست‌ها{% else %}کارتابل من{% endif %}</a>
-    {% if is_manager %}<a href="/requests/new/" class="{% if request.path == '/requests/new/' %}on{% endif %}">درخواست جدید</a>{% endif %}
-    <a href="/history/" class="{% if request.path == '/history/' %}on{% endif %}">سوابق خرید و استعلام</a>
-    {% if is_manager %}<a href="/import/" class="{% if request.path == '/import/' %}on{% endif %}">ورود از اکسل</a>{% endif %}
+<div class="shell">
+  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true">
+  <nav class="side" aria-label="منو">
+    <div class="side-head">
+      <a class="brand" href="/dashboard/">تأمین و خرید</a>
+      <a href="/notifications/" class="bell" aria-label="اعلان‌ها">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span id="badge" class="badge" hidden>0</span>
+      </a>
+    </div>
+    {% for m in menu %}<a class="nav{% if m.on %} on{% endif %}" href="{{ m.href }}"{% if m.on %} aria-current="page"{% endif %}>{{ m.label }}</a>{% endfor %}
+    <div class="nav-sep">ابزارها</div>
+    {% for m in tools %}<a class="nav small-nav{% if m.on %} on{% endif %}" href="{{ m.href }}">{{ m.label }}</a>{% endfor %}
+    <div class="side-user">
+      <span class="name">{{ user.get_full_name|default:user.username }}<small>{% if is_manager %}مدیر{% else %}مسئول پیگیری{% endif %}</small></span>
+      <div class="inline"><a class="btn ghost" href="/password/">تغییر رمز</a>
+      <form method="post" action="/logout/">{% csrf_token %}<button class="btn ghost">خروج</button></form></div>
+    </div>
   </nav>
-  <div class="who">
-    <a href="/notifications/" class="bell" aria-label="اعلان‌ها">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-      <span id="badge" class="badge" hidden>0</span>
-    </a>
-    <span class="name">{{ user.get_full_name|default:user.username }}<small>{% if is_manager %}مدیر{% else %}مسئول پیگیری{% endif %}</small></span>
-    <a class="btn ghost" href="/password/">تغییر رمز</a>
-    <form method="post" action="/logout/">{% csrf_token %}<button class="btn ghost">خروج</button></form>
+  <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
+  <div class="main">
+    <header class="mobile-top">
+      <label for="nav-toggle" class="btn ghost menu-btn" aria-label="منو">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
+      <a class="brand" href="/dashboard/">تأمین و خرید</a>
+      <a href="/notifications/" class="bell" aria-label="اعلان‌ها"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="badge2" class="badge" hidden>0</span></a>
+    </header>
+    <main class="page">
+      {% for m in messages %}<div class="alert {{ m.tags }}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">{{ m }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+    </main>
   </div>
-</header>
+</div>
+{% else %}
+<main class="page">{% for m in messages %}<div class="alert {{ m.tags }}">{{ m }}</div>{% endfor %}{% block login %}{% endblock %}</main>
 {% endif %}
-<main class="page">
-  {% for m in messages %}<div class="alert {{ m.tags }}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">{{ m }}</div>{% endfor %}
-  {% block content %}{% endblock %}
-</main>
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<script src="{% static 'purchasing/app.js' %}"></script>
+<script src="{% static 'purchasing/app.js' %}?v=2"></script>
 </body>
 </html>

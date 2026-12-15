@@ -1,0 +1,30 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}یادآوری و هشدار{% endblock %}
+{% block content %}
+<div class="head"><div><h1>یادآوری و هشدار</h1><div class="muted">ددلاین‌ها و یادآوری‌های تقویمی؛ سر ساعت در برنامه و روی گوشی هشدار می‌آید</div></div>
+  <div class="inline"><button class="btn" id="enable-notify">فعال کردن اعلان روی این دستگاه</button><a class="btn primary" href="#form">یادآوری جدید</a></div></div>
+<p id="notify-msg" class="muted"></p>
+{% for r in overdue %}<div class="reminder-bar" role="alert"><b>{{ r.due_at|jdt }}</b><span class="grow">{{ r.title|fa }}</span>
+  <form method="post" action="/reminders/{{ r.id }}/">{% csrf_token %}<input type="hidden" name="minutes" value="60"><button class="btn primary" name="act" value="done">انجام شد</button><button class="btn" name="act" value="snooze">۱ ساعت بعد</button></form>
+  {% if r.link %}<a href="{{ r.link }}">باز کردن</a>{% endif %}</div>{% endfor %}
+<div class="split">
+  <section class="split-main card">
+    <div class="head"><h2>{{ month }}</h2><div class="inline"><a class="btn" href="?y={{ prev.0 }}&m={{ prev.1 }}" aria-label="ماه قبل">‹</a><a class="btn" href="/reminders/">امروز</a><a class="btn" href="?y={{ next.0 }}&m={{ next.1 }}" aria-label="ماه بعد">›</a></div></div>
+    <div class="cal">{% for d in days %}<div class="dow">{{ d }}</div>{% endfor %}
+      {% for d, n, today in cells %}{% if d %}<a class="day{% if today %} today{% endif %}{% if d == sel %} sel{% endif %}" href="?y={{ y }}&m={{ m }}&d={{ d }}"><span>{{ d|fa }}</span>{% if n %}<span class="cnt">{{ n|fa }} مورد</span>{% endif %}</a>{% else %}<div></div>{% endif %}{% endfor %}</div>
+  </section>
+  <aside class="split-list">
+    <div class="card"><h2>{{ sel|fa }} {{ month }}</h2>
+      {% for r in day_items %}<div class="timeline"><div style="padding:8px 0;border-bottom:1px solid #edeff2"><b class="num">{{ r.due_at|time:"H:i"|fa }}</b> {{ r.title|fa }}
+        <div class="small">{% if r.status == 'done' %}<span class="chip s-approved">انجام شد</span>{% elif r.status == 'fired' %}<span class="chip s-rejected">موعد گذشته</span>{% else %}<span class="chip s-new">در انتظار</span>{% endif %}{% if r.repeat %} <span class="chip">{{ r.get_repeat_display }}</span>{% endif %}</div>
+        {% if r.status != 'done' %}<form method="post" action="/reminders/{{ r.id }}/" class="inline">{% csrf_token %}<input type="hidden" name="back" value="?y={{ y }}&m={{ m }}&d={{ sel }}"><button class="btn ghost" name="act" value="done">انجام شد</button><button class="btn ghost" name="act" value="cancel">حذف</button>{% if r.link %}<a class="btn ghost" href="{{ r.link }}">باز کردن</a>{% endif %}</form>{% endif %}</div></div>
+      {% empty %}<div class="muted">یادآوری‌ای نیست.</div>{% endfor %}
+    </div>
+    <form method="post" class="card form" id="form">{% csrf_token %}<h2>یادآوری جدید</h2>
+      <label class="field">عنوان<input name="title" required></label>
+      <label class="field">تاریخ و ساعت<input name="due_at" value="{{ default_due|fa }}" required></label>
+      <label class="field">تکرار<select name="repeat">{% for v, t in repeats %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+      <div class="actions"><button class="btn primary">ذخیره</button></div></form>
+  </aside>
+</div>
+{% endblock %}
