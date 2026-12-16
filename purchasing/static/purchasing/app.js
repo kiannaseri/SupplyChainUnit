@@ -173,3 +173,25 @@
     gal.addEventListener("change", () => add(gal));
   });
 })();
+
+// ---- any item-code field: show the item's name (or why it is not found) right under it
+(function () {
+  const latin = (s) => String(s || "").replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  document.querySelectorAll("input[data-item]").forEach((inp) => {
+    const hint = document.createElement("span");
+    hint.className = "small item-hint";
+    inp.after(hint);
+    let t;
+    const look = async () => {
+      const v = latin(inp.value).trim();
+      if (!v) { hint.textContent = ""; return; }
+      try {
+        const d = await (await fetch(`/items/lookup/?code=${encodeURIComponent(v)}`, { credentials: "same-origin" })).json();
+        hint.className = "small item-hint " + (d.code ? "green" : "red");
+        hint.textContent = d.code ? `${d.name}${d.unit ? " · " + d.unit : ""}` : "این کد در برنامه نیست.";
+      } catch (e) { hint.textContent = ""; }
+    };
+    inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(look, 350); });
+    if (inp.value) look();
+  });
+})();

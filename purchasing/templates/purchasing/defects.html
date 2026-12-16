@@ -26,7 +26,7 @@
 </section>{% endif %}
 <form method="post" class="card form" autocomplete="off" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="act" value="new"><h2>ثبت گزارش خرابی</h2>
   <div class="grid">
-    <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label>
+    <label class="field">کد کالا<input name="item_code" data-item required inputmode="numeric"></label>
     <label class="field">تأمین‌کننده<input name="supplier" list="sups"></label>
     <label class="field">اعلام‌کننده<input name="reporter"></label>
     <label class="field">علت<select name="cause">{% for v, t in causes %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
@@ -51,7 +51,7 @@
   </tbody></table></div>{% else %}<div class="muted">مرجوعی‌ای نیست.</div>{% endif %}
   <form method="post" class="form" style="margin-top:14px" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="act" value="return">
     <div class="grid"><label class="field">نوع<select name="kind"><option value="to_supplier">برگشت به تأمین‌کننده</option><option value="from_production">برگشت از تولید به انبار</option></select></label>
-      <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label><label class="field">مقدار<input name="quantity" required inputmode="decimal"></label>
+      <label class="field">کد کالا<input name="item_code" data-item required inputmode="numeric"></label><label class="field">مقدار<input name="quantity" required inputmode="decimal"></label>
       <label class="field">تأمین‌کننده (برای برگشت به تأمین‌کننده)<input name="supplier" list="sups"></label><label class="field">علت<input name="reason" required></label></div>
     <fieldset class="box"><legend>عکس مرجوعی</legend>{% include "purchasing/_photo_picker.html" %}</fieldset>
     <div class="actions"><button class="btn">ثبت مرجوعی</button></div></form>

@@ -25,6 +25,20 @@ def _next(model):
     return (model.objects.aggregate(m=Max("number"))["m"] or 0) + 1
 
 
+def find_item(code, empty_msg="کد کالا را وارد کنید."):
+    """Item by code, with a message that says what is actually wrong."""
+    code = jdate.latin(code or "").strip()
+    if not code:
+        raise Invalid(empty_msg)
+    item = Item.objects.filter(code=code).first()
+    if item:
+        return item
+    if not Item.objects.exists():
+        raise Invalid("هنوز هیچ کالایی در برنامه نیست. اول با حساب مدیر از «ورود از اکسل» فایل کالاها "
+                      "(«هزینه باربری هر کالا») را وارد کنید.")
+    raise Invalid(f"کالایی با کد {jdate.fa(code)} در برنامه نیست. کد را بررسی کنید.")
+
+
 def parse_dt(v, label):
     s = jdate.latin(v or "").replace("T", " ")
     if not s:
@@ -252,9 +266,7 @@ def save_inbound(user, data, inb=None):
         if o:
             item, sup, ordered = o.request.item, o.inquiry.supplier, o.request.quantity - o.received_qty
         else:
-            item = Item.objects.filter(code=jdate.latin(data.get("item_code") or "")).first()
-            if item is None:
-                raise Invalid("سفارش یا کد کالا را وارد کنید.")
+            item = find_item(data.get("item_code"), "یک سفارش خرید انتخاب کنید یا کد کالا را بزنید.")
             name = text(data.get("supplier"), 200, "تأمین‌کننده", True)
             sup = Supplier.objects.filter(name=name).first() or Supplier.objects.create(name=name)
             ordered = number(data.get("ordered_qty"), "مقدار سفارش")
@@ -349,9 +361,7 @@ def decide_inbound(user, inb, decision, note):
 
 # ---------------------------------------------------------------- خرابی، مرجوعی، برون‌سپاری
 def save_defect(user, data):
-    item = Item.objects.filter(code=jdate.latin(data.get("item_code") or "")).first()
-    if item is None:
-        raise Invalid("کد کالا پیدا نشد.")
+    item = find_item(data.get("item_code"))
     name = (data.get("supplier") or "").strip()
     sup = (Supplier.objects.filter(name=name).first() or Supplier.objects.create(name=name[:200])) if name else None
     cause = data.get("cause") or "other"
@@ -402,9 +412,7 @@ def save_return(user, data):
     kind = data.get("kind")
     if kind not in StockReturn.Kind.values:
         raise Invalid("نوع مرجوعی را انتخاب کنید.")
-    item = Item.objects.filter(code=jdate.latin(data.get("item_code") or "")).first()
-    if item is None:
-        raise Invalid("کد کالا پیدا نشد.")
+    item = find_item(data.get("item_code"))
     sup = None
     if kind == StockReturn.Kind.TO_SUPPLIER:
         name = text(data.get("supplier"), 200, "تأمین‌کننده", True)
@@ -427,9 +435,7 @@ def save_job(user, data, job=None):
     kind = data.get("kind")
     if kind not in OutsourceJob.Kind.values:
         raise Invalid("نوع کار را انتخاب کنید.")
-    item = Item.objects.filter(code=jdate.latin(data.get("item_code") or "")).first()
-    if item is None:
-        raise Invalid("کد کالا پیدا نشد.")
+    item = find_item(data.get("item_code"))
     name = text(data.get("contractor"), 200, "پیمانکار", True)
     j = job or OutsourceJob(number=_next(OutsourceJob), created_by=user)
     j.kind, j.item_sent = kind, item
@@ -448,9 +454,7 @@ def save_job(user, data, job=None):
 
 # ---------------------------------------------------------------- MRP و نقطه‌ی سفارش
 def save_plan(data):
-    item = Item.objects.filter(code=jdate.latin(data.get("item_code") or "")).first()
-    if item is None:
-        raise Invalid("کد کالا پیدا نشد.")
+    item = find_item(data.get("item_code"))
     p, _ = ItemPlan.objects.get_or_create(item=item)
     for f, label in (("stock", "موجودی"), ("avg_monthly_use", "میانگین مصرف"), ("max_monthly_use", "حداکثر مصرف"),
                      ("min_order_qty", "حداقل سفارش"), ("pack_size", "مقدار بسته")):

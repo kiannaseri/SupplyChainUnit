@@ -1,5 +1,5 @@
 // Supply Chain Unit service worker: installable app, offline page, and notification clicks.
-const CACHE = "scu-v4";
+const CACHE = "scu-v5";
 const SHELL = ["/offline/", "/static/purchasing/app.css", "/static/purchasing/app.js", "/static/purchasing/fonts/Vazirmatn-Variable.woff2", "/static/purchasing/icons/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

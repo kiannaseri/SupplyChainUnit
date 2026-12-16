@@ -12,7 +12,7 @@
   <div class="grid">
     <label class="field">نوع کار<select name="kind">{% for v, t in kinds %}<option value="{{ v }}" {% if cur.kind == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
     <label class="field">پیمانکار<input name="contractor" value="{{ cur.contractor.name|default:'' }}" list="sups" required></label>
-    <label class="field">کد کالای ارسالی<input name="item_code" value="{{ cur.item_sent.code|default:'' }}" required inputmode="numeric"></label>
+    <label class="field">کد کالای ارسالی<input name="item_code" data-item value="{{ cur.item_sent.code|default:'' }}" required inputmode="numeric"></label>
     <label class="field">مقدار ارسالی<input name="qty_sent" value="{{ cur.qty_sent|default_if_none:'' }}" required inputmode="decimal"></label>
     <label class="field">تاریخ ارسال<input name="sent_date" value="{% if cur %}{{ cur.sent_date|jd }}{% else %}{{ today }}{% endif %}" required></label>
     <label class="field">مقدار دریافتی<input name="qty_received" value="{{ cur.qty_received|default_if_none:'' }}" inputmode="decimal"></label>
