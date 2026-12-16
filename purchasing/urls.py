@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views as v
 from . import views_ops as o
@@ -44,6 +45,7 @@ urlpatterns = [
     path("notifications/", v.notifications, name="notifications"),
     path("notifications/poll/", v.notifications_poll, name="notifications_poll"),
     path("notifications/<int:pk>/", v.notification_open, name="notification_open"),
+    path("favicon.ico", RedirectView.as_view(url="/static/purchasing/icons/icon-192.png", permanent=True)),
     path("sw.js", v.service_worker),
     path("manifest.webmanifest", v.manifest),
     path("offline/", v.offline),

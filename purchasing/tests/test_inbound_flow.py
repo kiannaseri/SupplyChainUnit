@@ -51,3 +51,32 @@ class InboundWithoutOrder(TestCase):
         inb.refresh_from_db()
         self.assertEqual((inb.stage, inb.decision), (5, "concession"))
         self.assertTrue(Defect.objects.filter(inbound=inb).exists())  # 3% damage opened a defect file
+
+
+class ImportReleasesFile(TestCase):
+    """On Windows an Excel file left open cannot be deleted (WinError 32) — every import must close it."""
+
+    def test_no_open_handle_after_import(self):
+        import os
+        import tempfile
+
+        import openpyxl
+
+        from purchasing.excel_import import import_workbook
+        call_command("setup_users", verbosity=0)
+        self.client.force_login(User.objects.get(username="tadayon"))
+        wb = openpyxl.Workbook()
+        wb.active.append(["کد کالا", "نام کالا", "واحد"])
+        wb.active.append(["1001003061", "هل سبز درشت", "کیلوگرم"])
+        path = tempfile.mktemp(suffix=".xlsx")
+        wb.save(path)
+        import_workbook(path)
+
+        def open_paths():
+            d = "/proc/self/fd"
+            return {os.path.realpath(os.path.join(d, f)) for f in os.listdir(d)} if os.path.isdir(d) else set()
+        self.assertNotIn(os.path.realpath(path), open_paths())
+        with open(path, "rb") as f:
+            r = self.client.post("/import/", {"file": f})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Item.objects.filter(code="1001003061").exists())

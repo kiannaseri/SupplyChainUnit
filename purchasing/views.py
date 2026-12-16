@@ -194,7 +194,10 @@ def import_page(request):
             except Exception:  # فایل خراب یا رمزدار
                 messages.error(request, "این فایل خوانده نشد. اگر رمز دارد، رمز را بردارید و دوباره بفرستید.")
             finally:
-                Path(t.name).unlink(missing_ok=True)
+                try:
+                    Path(t.name).unlink(missing_ok=True)
+                except OSError:  # ویندوز گاهی فایل را کمی دیرتر آزاد می‌کند؛ فایل موقت است و بعداً پاک می‌شود
+                    pass
     return render(request, "purchasing/import.html", {"result": result})
 
 
