@@ -18,7 +18,7 @@
   <ol class="steps">{% for v, t, done, now in steps %}<li class="{% if done %}done{% elif now %}now{% endif %}"><div class="bar"></div><span>{{ v|fa }}. {{ t }}</span></li>{% endfor %}</ol>
   {% if not cur %}
   <div class="grid">
-    <label class="field">از سفارش خرید<select name="order"><option value="">بدون سفارش</option>{% for o in orders %}<option value="{{ o.id }}" {% if request.GET.order == o.id|stringformat:'s' %}selected{% endif %}>{{ o.number|fa }} — {{ o.request.item.name }} — {{ o.inquiry.supplier.name }}</option>{% endfor %}</select></label>
+    <label class="field">از سفارش خرید<select name="order"><option value="">بدون سفارش</option>{% for o in orders %}<option value="{{ o.id }}" {% if request.GET.order == o.id|stringformat:'s' %}selected{% endif %}>{{ o.number|fa }} — {{ o.request.item.name }} — {{ o.inquiry.supplier.name }}</option>{% endfor %}</select>{% if not orders %}<span class="muted small">هنوز سفارش خریدی نیست. سفارش وقتی ساخته می‌شود که مدیر یک استعلام را تأیید کند.</span>{% endif %}</label>
     <label class="field">کد کالا (اگر بدون سفارش)<input name="item_code" inputmode="numeric"></label>
     <label class="field">تأمین‌کننده (اگر بدون سفارش)<input name="supplier" list="sups"></label>
     <label class="field">مقدار سفارش (اگر بدون سفارش)<input name="ordered_qty" inputmode="decimal"></label>
