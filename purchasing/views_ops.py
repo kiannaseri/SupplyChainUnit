@@ -3,6 +3,8 @@ evaluation, work report, reminders, reports."""
 import datetime as dt
 
 from django.contrib import messages
+from django.http import JsonResponse
+from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from . import jdate, ops
 from . import services as s
-from .models import (BuyerRating, Defect, Inbound, Inquiry, Item, OutsourceJob, PurchaseOrder, PurchaseRecord, Reminder, Sample, Settings, StockReturn,
+from .models import (BuyerRating, Photo, TestProfile, Defect, Inbound, Inquiry, Item, OutsourceJob, PurchaseOrder, PurchaseRecord, Reminder, Sample, Settings, StockReturn,
                      Supplier)
 from .views import manager_only
 
@@ -67,7 +69,10 @@ def plan_page(request):
     code = jdate.latin(request.GET.get("code") or "")
     item = Item.objects.filter(code=code).select_related("plan").first() if code else None
     plan = getattr(item, "plan", None) if item else None
+    from . import testing
     return render(request, "purchasing/plan.html", {"item": item, "plan": plan, "buyers": s.buyers(), "code": code,
+                                                    "kinds": Item.Kind.choices, "groups": testing.grouped(),
+                                                    "guess": testing.guess(item) if item else (None, ""),
                                                     "rop": ops.reorder_point(plan) if plan else None})
 
 
@@ -119,23 +124,97 @@ def orders_page(request, pk=None):
 # ---------------------------------------------------------------- نمونه و آزمون
 @login_required
 def samples_page(request, pk=None):
-    cur = get_object_or_404(Sample, pk=pk) if pk else None
+    from . import testing
+    cur = get_object_or_404(Sample.objects.select_related("profile", "item", "supplier"), pk=pk) if pk else None
     if request.method == "POST":
         smp, err = _run(request, lambda: ops.save_sample(request.user, request.POST, cur), "نمونه ذخیره شد.")
         if not err:
-            return redirect("/samples/")
-    qs = Sample.objects.select_related("supplier", "item")
+            return redirect(f"/samples/{smp.id}/")
+    qs = Sample.objects.select_related("supplier", "item", "profile")
     r = request.GET.get("result", "all")
     if r in ("", "approved", "conditional", "temporary", "rejected") and "result" in request.GET:
         qs = qs.filter(result=r)
+    kind = request.GET.get("kind") or ""
+    if kind in TestProfile.Kind.values:
+        qs = qs.filter(profile__kind=kind)
+    prof = request.GET.get("profile") or ""
+    if prof:
+        qs = qs.filter(profile__key=prof)
     q = (request.GET.get("q") or "").strip()[:50]
     if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(code__icontains=q) | Q(supplier__name__icontains=q) | Q(category__icontains=q))
+        qs = qs.filter(Q(title__icontains=q) | Q(code__icontains=q) | Q(supplier__name__icontains=q) | Q(category__icontains=q) | Q(note__icontains=q))
     stats = Sample.objects.values("result").annotate(n=Count("id"))
-    return render(request, "purchasing/samples.html", {"rows": qs[:300], "cur": cur, "q": q, "result": r, "results": Sample.Result.choices,
-                                                        "stats": {x["result"]: x["n"] for x in stats}, "suppliers": _suppliers(),
-                                                        "next_code": f"R-B-{Sample.objects.count() + 1:02d}", "today": jdate.today_str(),
-                                                        "blank_tests": range(max(0, 4 - len(cur.tests if cur else [])))})
+    kinds = {x["profile__kind"]: x["n"] for x in Sample.objects.values("profile__kind").annotate(n=Count("id"))}
+    # پیش‌انتخاب: از کالا (?code=) یا نمونه‌ی باز
+    pre_item = Item.objects.filter(code=jdate.latin(request.GET.get("code") or "")).first() if request.GET.get("code") else None
+    profile, reason = (cur.profile, "") if cur and cur.profile else testing.guess(pre_item) if pre_item else (None, "")
+    return render(request, "purchasing/samples.html", {
+        "rows": qs.order_by("-received_date", "-id")[:300], "total": qs.count(), "cur": cur, "q": q, "result": r, "results": Sample.Result.choices,
+        "stats": {x["result"]: x["n"] for x in stats}, "kinds": kinds, "kind": kind, "kind_choices": TestProfile.Kind.choices,
+        "prof": prof, "groups": testing.grouped(), "profiles_json": testing.as_json(), "suppliers": _suppliers(),
+        "answers": cur.answers if cur else {}, "profile": profile, "reason": reason, "pre_item": pre_item,
+        "answer_rows": testing.rows(cur.profile, cur.answers) if cur else [],
+        "recent": ops.recent_samples(cur.profile, cur.id) if cur and cur.profile else [],
+        "next_code": _next_sample_code(), "today": jdate.today_str()})
+
+
+def _next_sample_code():
+    n = Sample.objects.filter(imported=False).count() + 1
+    while Sample.objects.filter(code=f"SC-{n:03d}").exists():
+        n += 1
+    return f"SC-{n:03d}"
+
+
+@login_required
+def tests_match(request):
+    """کالا -> نوع کالا (مواد اولیه / ملزومات / محصول) -> گروه آزمون پیشنهادی + نمونه‌های اخیر آن گروه."""
+    from . import testing
+    code, name = jdate.latin(request.GET.get("code") or ""), (request.GET.get("name") or "")[:200]
+    item = Item.objects.filter(code=code).select_related("test_profile").first() if code else None
+    out = {"item": None, "profile": None, "reason": "", "recent": []}
+    if item:
+        kind = item.kind or testing.kind_for(item.code, item.name)
+        out["item"] = {"code": item.code, "name": item.name, "kind": kind, "kind_title": dict(Item.Kind.choices).get(kind, "نامشخص")}
+    if request.GET.get("profile"):
+        p = TestProfile.objects.filter(key=request.GET["profile"]).first()
+    elif code and item is None:
+        return JsonResponse(out, json_dumps_params={"ensure_ascii": False})
+    else:
+        p, out["reason"] = testing.guess(item) if item else testing.guess(None, name=name, kind="raw")
+    if p:
+        out["profile"] = p.key
+        out["recent"] = [{"id": x.id, "code": x.code, "title": x.title, "supplier": x.supplier.name if x.supplier else "",
+                          "date": jdate.fmt(x.received_date) if x.received_date else "", "result": x.result, "result_title": x.get_result_display()}
+                         for x in ops.recent_samples(p, None, 8)]
+    return JsonResponse(out, json_dumps_params={"ensure_ascii": False})
+
+
+@manager_only
+def profiles_page(request, pk=None):
+    from . import testing
+    cur = get_object_or_404(TestProfile, pk=pk) if pk else None
+    if request.method == "POST":
+        if request.POST.get("act") == "reload":
+            n = testing.load_profiles()
+            messages.success(request, f"{jdate.fa(n)} گروه آزمون تازه اضافه شد.")
+            return redirect("/samples/profiles/")
+        title = (request.POST.get("title") or "").strip()[:120]
+        kind = request.POST.get("kind")
+        sections = testing.parse_profile_text(request.POST.get("body"))
+        if not title or kind not in TestProfile.Kind.values or not sections:
+            messages.error(request, "عنوان، نوع و دست‌کم یک آزمون لازم است.")
+        else:
+            p = cur or TestProfile(key=f"custom-{TestProfile.objects.count() + 1}-{timezone.now():%H%M%S}")
+            p.title, p.kind, p.sections = title, kind, sections
+            p.keywords = [w.strip() for w in (request.POST.get("keywords") or "").replace("،", ",").split(",") if w.strip()][:40]
+            p.active = request.POST.get("active") == "1"
+            p.save()
+            messages.success(request, "گروه آزمون ذخیره شد.")
+            return redirect(f"/samples/profiles/{p.id}/")
+    rows = TestProfile.objects.annotate(n=Count("samples"), ni=Count("items", distinct=True)).order_by("kind", "title")
+    return render(request, "purchasing/profiles.html", {"rows": rows, "cur": cur, "kinds": TestProfile.Kind.choices,
+                                                         "body": testing.profile_text(cur) if cur else "## بررسی ظاهری\nرنگ: مناسب / نامناسب\nبو\n\n## آزمون آزمایشگاه\nرطوبت | ٪",
+                                                         "keywords": "، ".join(cur.keywords) if cur else ""})
 
 
 # ---------------------------------------------------------------- ورود بار و کنترل کیفی
@@ -154,7 +233,10 @@ def inbound_page(request, pk=None):
     if request.GET.get("all") != "1":
         qs = qs.exclude(stage=5)
     steps = [(v, t, cur and (v < cur.stage or cur.stage == 5), cur and v == cur.stage and cur.stage != 5) for v, t in Inbound.Stage.choices]
-    return render(request, "purchasing/inbound.html", {"rows": qs[:300], "cur": cur, "steps": steps, "suppliers": _suppliers(),
+    from . import testing
+    iprof, ireason = (cur.profile, "") if cur and cur.profile else testing.guess(cur.item) if cur else (None, "")
+    return render(request, "purchasing/inbound.html", {"groups": testing.grouped(), "profiles_json": testing.as_json(), "iprof": iprof,
+                                                        "ireason": ireason, "answers": cur.answers if cur else {},"rows": qs[:300], "cur": cur, "steps": steps, "suppliers": _suppliers(),
                                                         "orders": ops.visible_orders(request.user).exclude(stage__in=("received", "cancelled")),
                                                         "all": request.GET.get("all") == "1", "now": jdate.today_str() + " " + jdate.timezone.localtime().strftime("%H:%M"),
                                                         "blank_tests": range(max(0, 5 - len(cur.tests if cur else [])))})
@@ -163,29 +245,64 @@ def inbound_page(request, pk=None):
 # ---------------------------------------------------------------- خرابی و مرجوعی
 @login_required
 def defects_page(request, pk=None):
-    cur = get_object_or_404(Defect, pk=pk) if pk else None
+    from django.db import transaction
+    cur = get_object_or_404(Defect.objects.prefetch_related("photos", "actions"), pk=pk) if pk else None
+    photos = request.FILES.getlist("photos")
     if request.method == "POST":
         act = request.POST.get("act")
+
+        def with_photos(make):
+            def run():
+                with transaction.atomic():
+                    obj = make()
+                    ops.save_photos(request.user, photos, **obj)
+                    return next(iter(obj.values()))
+            return run
         if act == "new":
-            d, err = _run(request, lambda: ops.save_defect(request.user, request.POST), "پرونده‌ی خرابی ثبت شد.")
+            d, err = _run(request, with_photos(lambda: {"defect": ops.save_defect(request.user, request.POST)}),
+                          "پرونده‌ی خرابی ثبت شد." + (f" ({jdate.fa(len(photos))} عکس)" if photos else ""))
             return redirect(f"/defects/{d.id}/" if d else "/defects/")
         if act == "action" and cur:
-            _run(request, lambda: ops.defect_action(request.user, cur, request.POST.get("note"), request.POST.get("next_due")), "اقدام ثبت شد.")
+            def act_run():
+                if (request.POST.get("note") or "").strip() or not photos:
+                    ops.defect_action(request.user, cur, request.POST.get("note"), request.POST.get("next_due"))
+                return {"defect": cur}
+            _run(request, with_photos(act_run), "ثبت شد.")
+        elif act == "photos" and cur:
+            _run(request, lambda: ops.save_photos(request.user, photos, defect=cur), f"{jdate.fa(len(photos))} عکس اضافه شد.")
         elif act == "close" and cur:
             _run(request, lambda: ops.close_defect(request.user, cur, request.POST.get("note")), "پرونده بسته شد.")
         elif act == "return":
-            _run(request, lambda: ops.save_return(request.user, request.POST), "مرجوعی ثبت شد.")
+            _run(request, with_photos(lambda: {"stock_return": ops.save_return(request.user, request.POST)}), "مرجوعی ثبت شد.")
+        elif act == "return_photos":
+            r = get_object_or_404(StockReturn, pk=request.POST.get("rid"))
+            _run(request, lambda: ops.save_photos(request.user, photos, stock_return=r), f"{jdate.fa(len(photos))} عکس اضافه شد.")
+        elif act == "del_photo":
+            ph = get_object_or_404(Photo, pk=request.POST.get("photo"))
+            _run(request, lambda: ops.delete_photo(request.user, ph), "عکس پاک شد.")
         elif act in ("done", "cancelled"):
             r = get_object_or_404(StockReturn, pk=request.POST.get("rid"))
             _run(request, lambda: ops.set_return(request.user, r, act), "وضعیت مرجوعی ثبت شد.")
-        return redirect(request.path)
-    qs = Defect.objects.select_related("item", "supplier", "owner")
+        return redirect(request.path + ("#photos" if act in ("photos", "del_photo") else ""))
+    qs = Defect.objects.select_related("item", "supplier", "owner").annotate(n_photos=Count("photos"))
     if request.GET.get("all") != "1":
         qs = qs.exclude(status="closed")
-    return render(request, "purchasing/defects.html", {"rows": qs[:300], "cur": cur, "returns": StockReturn.objects.select_related("item", "supplier")[:200],
+    return render(request, "purchasing/defects.html", {"rows": qs[:300], "cur": cur,
+                                                        "returns": StockReturn.objects.select_related("item", "supplier").prefetch_related("photos")[:200],
                                                         "causes": Defect.Cause.choices, "buyers": s.buyers(), "suppliers": _suppliers(),
                                                         "all": request.GET.get("all") == "1", "today": jdate.today_str(),
                                                         "default_due": jdate.today_str() + " 10:00"})
+
+
+@login_required
+def photo_file(request, pk):
+    """عکس‌ها عمومی نیستند: فقط کاربرِ واردشده می‌بیند."""
+    from django.http import FileResponse
+    ph = get_object_or_404(Photo, pk=pk)
+    resp = FileResponse(ph.image.open("rb"), content_type="image/jpeg")
+    resp["Cache-Control"] = "private, max-age=86400"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 # ---------------------------------------------------------------- برون‌سپاری

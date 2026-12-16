@@ -185,8 +185,12 @@ def import_page(request):
                     t.write(chunk)
             try:
                 result = import_workbook(t.name)
-                messages.success(request, f"وارد شد: {jdate.fa(result['items'])} کالا، {jdate.fa(result['suppliers'])} تأمین‌کننده، "
-                                          f"{jdate.fa(result['purchases'])} سابقه‌ی خرید.")
+                if "samples" in result:
+                    messages.success(request, f"بایگانی نمونه‌ها وارد شد: {jdate.fa(result['samples'])} نمونه با نتیجه‌ی آزمون.")
+                else:
+                    messages.success(request, f"وارد شد: {jdate.fa(result['items'])} کالا، {jdate.fa(result['suppliers'])} تأمین‌کننده، "
+                                              f"{jdate.fa(result['purchases'])} سابقه‌ی خرید، {jdate.fa(result['bom'])} ردیف فرمول ساخت، "
+                                              f"{jdate.fa(result['targets'])} تارگت، {jdate.fa(result['stock'])} موجودی.")
             except Exception:  # فایل خراب یا رمزدار
                 messages.error(request, "این فایل خوانده نشد. اگر رمز دارد، رمز را بردارید و دوباره بفرستید.")
             finally:

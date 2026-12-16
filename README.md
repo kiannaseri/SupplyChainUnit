@@ -34,6 +34,20 @@ the day's work) · Reminders and alerts (calendar; fires on time in the app and 
 charts on one filter). Tools: new request, purchase history, item parameters (stock, average/max monthly use, lead time, MOQ),
 Excel import.
 
+## Test groups (samples and inbound QC)
+
+Every item has a kind — raw material (مواد اولیه), packaging (ملزومات) or product — taken from the company's item coding
+(1002/1008/1011 packaging, other 10xx raw, 2xxx–4xxx and 8xxx products) and editable on the item parameters page.
+Each kind has test groups. The 26 raw-material groups (creamer, foamer, cocoa, chocolate, coffee, vanilla, spices, herbal,
+flavours…) are the sheets of «بایگانی نمونه های ارسالی از واحد زنجیره تامین»; there is also a lab group for bulk materials
+(moisture, ash, acid-insoluble ash, colour strength… each against a standard), a packaging group and a final-product group.
+Typing an item code picks the group by the item's kind and name; the group used once is remembered for that item. The
+manager can edit any group as plain text (Samples → «گروه‌های آزمون»). Importing the archive workbook loads past samples
+with their results. `purchasing/data/test_profiles.json` holds only test names and common short answers.
+
+Damage files and warehouse returns take photos from the camera or the gallery/files. Photos are shrunk on the phone,
+re-encoded on the server (EXIF and GPS removed), stored in `data/media/` and shown only to signed-in users.
+
 Accounts created on first run: `tadayon` (manager), `pourhasan`, `akhavan`, `alipour` (buyers). Random first passwords are
 printed once and saved to `data/initial-passwords.txt` on that computer only.
 
@@ -41,7 +55,7 @@ printed once and saved to `data/initial-passwords.txt` on that computer only.
 
 - Windows: double-click `START.bat` (needs Python 3.12 with "Add to PATH"). Update: `UPDATE.bat`.
 - macOS / Linux: `./start.sh`.
-- Open http://localhost:8000. Data lives in `data/` (SQLite); back that folder up.
+- Open http://localhost:8000. Data lives in `data/` (SQLite database and `media/` photos); back that folder up.
 
 ## Develop
 

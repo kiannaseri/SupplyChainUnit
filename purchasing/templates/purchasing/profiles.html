@@ -1,0 +1,28 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}گروه‌های آزمون{% endblock %}
+{% block content %}
+<div class="head"><div><h1>گروه‌های آزمون</h1><div class="muted">هر گروه، آزمون‌هایی است که روی نمونه و بار آن نوع کالا انجام می‌شود</div></div>
+  <div class="inline"><a class="btn" href="/samples/">بازگشت به نمونه‌ها</a><a class="btn primary" href="/samples/profiles/#form">گروه جدید</a></div></div>
+<div class="split">
+<section class="split-list card scroll" style="padding:0;max-height:75vh;overflow-y:auto"><table class="t small"><thead><tr><th>گروه</th><th>نوع</th><th>آزمون</th><th>نمونه</th></tr></thead><tbody>
+{% for p in rows %}<tr class="link-row{% if cur and cur.id == p.id %} sel-row{% endif %}" onclick="location.href='/samples/profiles/{{ p.id }}/'"><td><a href="/samples/profiles/{{ p.id }}/">{{ p.title }}</a>{% if not p.active %} <span class="chip s-cancelled">غیرفعال</span>{% endif %}</td>
+<td><span class="chip k-{{ p.kind }}">{{ p.get_kind_display }}</span></td><td class="num">{{ p.field_count|fa }}</td><td class="num">{{ p.n|fa }}</td></tr>{% endfor %}
+</tbody></table></section>
+<form method="post" class="split-main card form" id="form">{% csrf_token %}
+  <h2>{% if cur %}ویرایش «{{ cur.title }}»{% else %}گروه آزمون جدید{% endif %}</h2>
+  {% if cur.source %}<div class="muted small">منبع: {{ cur.source }}</div>{% endif %}
+  <div class="grid"><label class="field">عنوان<input name="title" value="{{ cur.title|default:'' }}" required></label>
+    <label class="field">نوع کالا<select name="kind">{% for v, t in kinds %}<option value="{{ v }}" {% if cur.kind == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="opt"><input type="checkbox" name="active" value="1" {% if not cur or cur.active %}checked{% endif %}> فعال</label></div>
+  <label class="field">کلمه‌های نام کالا برای انتخاب خودکار (با ویرگول جدا کنید)<input name="keywords" value="{{ keywords }}" placeholder="مثلاً کریمر، creamer"></label>
+  <label class="field">آزمون‌ها
+    <textarea name="body" rows="18" dir="rtl" style="font-family:inherit;line-height:1.9">{{ body }}</textarea></label>
+  <div class="muted small">هر خط یک آزمون است. خطی که با <b>##</b> شروع شود، عنوان یک بخش است.
+    <b>آزمون: الف / ب</b> یعنی پیشنهادهای آماده برای پر کردن. <b>آزمون | واحد</b> یعنی دو خانه‌ی «نتیجه» و «استاندارد» (مثل رطوبت | ٪).</div>
+  <div class="actions"><button class="btn primary">ذخیره</button></div>
+</form>
+</div>
+<form method="post" class="card" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="act" value="reload">
+  <div class="inline" style="justify-content:space-between"><span class="muted small">گروه‌های پیش‌فرض از بایگانی نمونه‌ها ساخته شده‌اند. اگر یکی را پاک کرده‌اید، این دکمه گروه‌های جاافتاده را برمی‌گرداند و به ویرایش‌های شما دست نمی‌زند.</span>
+  <button class="btn">بازگرداندن گروه‌های پیش‌فرض</button></div></form>
+{% endblock %}

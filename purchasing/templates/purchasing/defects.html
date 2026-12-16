@@ -7,19 +7,24 @@
 {% if not rows %}<div class="muted">پرونده‌ای نیست.</div>{% else %}<div class="scroll"><table class="t small">
 <thead><tr><th>شماره</th><th>کالا</th><th>تأمین‌کننده</th><th>اعلام‌کننده</th><th>تاریخ</th><th>مشکل</th><th>خرابی</th><th>مسئول</th><th>وضعیت</th></tr></thead>
 <tbody>{% for d in rows %}<tr class="link-row{% if cur and cur.id == d.id %} sel-row{% endif %}" onclick="location.href='/defects/{{ d.id }}/'"><td><a href="/defects/{{ d.id }}/">{{ d.number|fa }}</a></td><td>{{ d.item.name }}</td><td>{{ d.supplier.name|default:"—" }}</td><td>{{ d.reporter|default:"—" }}</td>
-<td class="num">{{ d.date|jd }}</td><td class="wrap-cell">{{ d.problem }}<div class="muted small">{{ d.get_cause_display }}</div></td><td>{% if d.pct is not None %}{{ d.pct|fa }}٪{% else %}{{ d.damaged_qty|qty }}{% endif %}</td>
+<td class="num">{{ d.date|jd }}</td><td class="wrap-cell">{{ d.problem }}{% if d.n_photos %} <span class="chip">{{ d.n_photos|fa }} عکس</span>{% endif %}<div class="muted small">{{ d.get_cause_display }}</div></td><td>{% if d.pct is not None %}{{ d.pct|fa }}٪{% else %}{{ d.damaged_qty|qty }}{% endif %}</td>
 <td>{{ d.owner.last_name|default:"—" }}</td><td><span class="chip {% if d.status == 'closed' %}s-approved{% elif d.status == 'open' %}s-rejected{% else %}s-in_progress{% endif %}">{{ d.get_status_display }}</span></td></tr>{% endfor %}</tbody></table></div>{% endif %}
 </section>
 <div class="cols2">
 {% if cur %}
 <section class="card"><h2>پیگیری خرابی {{ cur.number|fa }}: {{ cur.item.name }}</h2>
-  <div class="muted small">{{ cur.problem }} · {{ cur.damaged_qty|qty }} از {{ cur.total_qty|qty }}{% if cur.pct is not None %} ({{ cur.pct|fa }}٪){% endif %}{% if cur.loss_amount %} · خسارت {{ cur.loss_amount|money }} ریال{% endif %}</div>
+  <div class="muted small">{{ cur.problem }}{% if cur.total_qty or cur.damaged_qty %} · {{ cur.damaged_qty|qty }} از {{ cur.total_qty|qty }}{% endif %}{% if cur.pct is not None %} ({{ cur.pct|fa }}٪){% endif %}{% if cur.loss_amount %} · خسارت {{ cur.loss_amount|money }} ریال{% endif %}</div>
   <ul class="timeline">{% for a in cur.actions.all %}<li><span class="muted small num">{{ a.created_at|jdt }}</span> {{ a.note }}{% if a.next_due %} <span class="amber small">· ددلاین {{ a.next_due|jdt }}</span>{% endif %} <span class="muted small">— {{ a.user.last_name|default:a.user.username }}</span></li>{% empty %}<li class="muted">هنوز اقدامی ثبت نشده.</li>{% endfor %}</ul>
+  <div id="photos"><h3>عکس‌ها{% if cur.photos.all %} <span class="muted small">{{ cur.photos.all|length|fa }}</span>{% endif %}</h3>
+    {% include "purchasing/_photo_gallery.html" with photos=cur.photos.all %}
+    {% if not cur.photos.all %}<div class="muted small">هنوز عکسی نیست.</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="form" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="act" value="photos">
+      {% include "purchasing/_photo_picker.html" %}<div class="actions" data-photo-submit hidden><button class="btn primary">افزودن عکس‌ها</button></div></form></div>
   {% if cur.status != 'closed' %}
   <form method="post" class="form">{% csrf_token %}<div class="grid"><label class="field">اقدام جدید<input name="note"></label><label class="field">ددلاین و یادآوری<input name="next_due" value="{{ default_due }}"></label></div>
     <div class="actions"><button class="btn primary" name="act" value="action">افزودن اقدام</button><button class="btn" name="act" value="close">بستن پرونده</button></div></form>{% endif %}
 </section>{% endif %}
-<form method="post" class="card form" autocomplete="off">{% csrf_token %}<input type="hidden" name="act" value="new"><h2>ثبت گزارش خرابی</h2>
+<form method="post" class="card form" autocomplete="off" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="act" value="new"><h2>ثبت گزارش خرابی</h2>
   <div class="grid">
     <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label>
     <label class="field">تأمین‌کننده<input name="supplier" list="sups"></label>
@@ -31,19 +36,24 @@
     <label class="field">مسئول پیگیری<select name="owner"><option value="">مسئول همیشگی کالا</option>{% for b in buyers %}<option value="{{ b.id }}">{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
   </div>
   <label class="field">شرح مشکل<input name="problem" required></label>
+  <fieldset class="box"><legend>عکس خرابی</legend>{% include "purchasing/_photo_picker.html" %}</fieldset>
   <div class="actions"><button class="btn primary">ثبت</button></div>
 </form>
 </div>
 <section class="card" style="margin-top:16px"><h2>مرجوعی انبار</h2>
-  {% if returns %}<div class="scroll"><table class="t small"><thead><tr><th>شماره</th><th>تاریخ</th><th>نوع</th><th>کالا</th><th>مقدار</th><th>علت</th><th>وضعیت</th><th></th></tr></thead><tbody>
+  {% if returns %}<div class="scroll"><table class="t small"><thead><tr><th>شماره</th><th>تاریخ</th><th>نوع</th><th>کالا</th><th>مقدار</th><th>علت</th><th>عکس</th><th>وضعیت</th><th></th></tr></thead><tbody>
   {% for r in returns %}<tr><td class="num">{{ r.number|fa }}</td><td class="num">{{ r.date|jd }}</td><td>{{ r.get_kind_display }}{% if r.supplier %}<div class="muted small">{{ r.supplier.name }}</div>{% endif %}</td><td>{{ r.item.name }}</td><td class="num">{{ r.quantity|qty }}</td><td>{{ r.reason }}</td>
+  <td>{% with ps=r.photos.all %}{% if ps %}<div class="thumbs">{% for ph in ps|slice:":4" %}<a href="/photos/{{ ph.id }}/" target="_blank" rel="noopener"><img src="/photos/{{ ph.id }}/" alt="عکس مرجوعی" loading="lazy"></a>{% endfor %}{% if ps|length > 4 %}<span class="muted small">+{{ ps|length|add:"-4"|fa }}</span>{% endif %}</div>{% endif %}{% endwith %}
+    <form method="post" enctype="multipart/form-data" class="inline">{% csrf_token %}<input type="hidden" name="act" value="return_photos"><input type="hidden" name="rid" value="{{ r.id }}">
+      <label class="btn ghost small-btn" title="گرفتن عکس یا انتخاب از گالری">+ عکس<input type="file" name="photos" accept="image/*" multiple class="vh" onchange="this.form.submit()"></label></form></td>
   <td><span class="chip {% if r.status == 'done' %}s-approved{% elif r.status == 'pending' %}s-in_progress{% else %}s-cancelled{% endif %}">{% if r.status == 'done' %}انجام شد{% elif r.status == 'pending' %}منتظر تأیید{% else %}لغو شد{% endif %}</span></td>
   <td>{% if r.status == 'pending' and is_manager %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="rid" value="{{ r.id }}"><button class="btn primary" name="act" value="done">تأیید</button><button class="btn" name="act" value="cancelled">لغو</button></form>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>{% else %}<div class="muted">مرجوعی‌ای نیست.</div>{% endif %}
-  <form method="post" class="form" style="margin-top:14px">{% csrf_token %}<input type="hidden" name="act" value="return">
+  <form method="post" class="form" style="margin-top:14px" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="act" value="return">
     <div class="grid"><label class="field">نوع<select name="kind"><option value="to_supplier">برگشت به تأمین‌کننده</option><option value="from_production">برگشت از تولید به انبار</option></select></label>
       <label class="field">کد کالا<input name="item_code" required inputmode="numeric"></label><label class="field">مقدار<input name="quantity" required inputmode="decimal"></label>
       <label class="field">تأمین‌کننده (برای برگشت به تأمین‌کننده)<input name="supplier" list="sups"></label><label class="field">علت<input name="reason" required></label></div>
+    <fieldset class="box"><legend>عکس مرجوعی</legend>{% include "purchasing/_photo_picker.html" %}</fieldset>
     <div class="actions"><button class="btn">ثبت مرجوعی</button></div></form>
 </section>
 <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>

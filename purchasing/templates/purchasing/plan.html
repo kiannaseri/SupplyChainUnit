@@ -17,6 +17,8 @@
     <label class="field">نام بسته (کیسه، کارتن، رول)<input name="pack_title" value="{{ plan.pack_title|default:'' }}"></label>
     <label class="field">ذخیره‌ی اطمینان دستی (خالی = خودکار)<input name="safety_stock" value="{{ plan.safety_stock|default:'' }}" inputmode="decimal"></label>
     <label class="field">مسئول پیگیری<select name="buyer"><option value="">—</option>{% for b in buyers %}<option value="{{ b.id }}" {% if item.default_assignee_id == b.id %}selected{% endif %}>{{ b.get_full_name|default:b.username }}</option>{% endfor %}</select></label>
+    <label class="field">نوع کالا<select name="kind">{% for v, t in kinds %}<option value="{{ v }}" {% if item.kind == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="field">گروه آزمون<select name="test_profile"><option value="">خودکار ({{ guess.0.title|default:"—" }})</option>{% for gt, ps in groups %}<optgroup label="{{ gt }}">{% for p in ps %}<option value="{{ p.key }}" {% if item.test_profile_id == p.id %}selected{% endif %}>{{ p.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
   </div>
   {% if rop %}<div class="alert info">نقطه‌ی سفارش فعلی: <b>{{ rop.0|qty }}</b> · ذخیره‌ی اطمینان: {{ rop.1|qty }} {{ item.unit }}</div>{% endif %}
   <div class="actions"><button class="btn primary">ذخیره</button></div>

@@ -11,7 +11,7 @@ import openpyxl
 from django.db import transaction
 
 from . import jdate
-from .models import BomLine, Item, ItemPlan, PurchaseRecord, Supplier, Target
+from .models import BomLine, Item, ItemPlan, PurchaseRecord, Sample, Supplier, Target, TestProfile
 from .services import buyers
 
 
@@ -51,6 +51,10 @@ def _date(v):
 def import_workbook(path, months=None):
     """months: how many months the inventory sheet's consumption covers (for the monthly average)."""
     import jdatetime
+    from .testing import set_kinds
+    names = set(openpyxl.load_workbook(path, read_only=True).sheetnames)
+    if len(names & set(TestProfile.objects.values_list("key", flat=True))) >= 3:
+        return import_sample_archive(path)
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     out = {"items": 0, "suppliers": 0, "purchases": 0, "bom": 0, "targets": 0, "stock": 0, "sheets": []}
     jy, jm = jdatetime.date.today().year, jdatetime.date.today().month
@@ -161,6 +165,98 @@ def import_workbook(path, months=None):
             p.max_monthly_use = max(p.max_monthly_use, p.avg_monthly_use)
         p.save()
         out["stock"] += 1
+    set_kinds()
+    return out
+
+
+def _clean(v):
+    s = re.sub(r"\s+", " ", str(v or "")).strip()
+    return re.sub(r"(\D)[234]$", r"\1", s).strip()
+
+
+def _result(v):
+    t = norm(v)
+    if not t:
+        return ""
+    if "عدم" in t or t.startswith("رد") or "ردشد" in t or "تاییدنیست" in t:
+        return "rejected"
+    if "مشروط" in t or "ارفاق" in t:
+        return "conditional"
+    if "موقت" in t:
+        return "temporary"
+    return "approved" if ("تایید" in t or "تأیید" in t) else ""
+
+
+def import_sample_archive(path):
+    """«بایگانی نمونه های ارسالی از واحد زنجیره تامین»: one sheet per material group. Each row becomes a sample with
+    its test answers, linked to that group's test profile. Running it again skips rows already imported."""
+    from django.contrib.auth import get_user_model
+    wb = openpyxl.load_workbook(path, data_only=True)
+    user = get_user_model().objects.filter(is_superuser=True).order_by("id").first()
+    out = {"samples": 0, "sheets": []}
+    profiles = {p.key: p for p in TestProfile.objects.all()}
+    for ws in wb.worksheets:
+        prof = profiles.get(ws.title)
+        if prof is None:
+            continue
+        hr = next((r for r in range(1, 8) if any(str(c.value or "").strip().startswith("ردیف") for c in ws[r])), None)
+        if not hr or hr < 2:
+            continue
+        spans = [(m.min_col, m.max_col, _clean(ws.cell(hr - 1, m.min_col).value)) for m in ws.merged_cells.ranges if m.min_row == hr - 1]
+        for c in ws[hr - 1]:
+            if c.value and not any(a <= c.column <= b for a, b, _ in spans):
+                spans.append((c.column, c.column, _clean(c.value)))
+        heads = {c.column: _clean(c.value) for c in ws[hr] if c.value}
+        sec_of = {}
+        for a, b, t in spans:
+            for i in range(a, b + 1):
+                sec_of[i] = re.sub(r"^\d+\s*-\s*", "", t).strip()
+                sec_of[i] = "ارزیابی" if sec_of[i] in ("اندگاری طعم", "ماندگاری طعم") else sec_of[i]
+        fields = {(sec["title"], f["name"]) for sec in prof.sections for f in sec["fields"]}
+        extra_title = "مشخصات تکمیلی نمونه"
+        col = lambda *keys: next((i for i, h in heads.items() if any(norm(h).startswith(norm(k)) for k in keys)), None)  # noqa: E731
+        c_date, c_code = col("تاریخ دریافت"), col("کد نمونه")
+        c_sup = col("برند/تامین", "برند/ تامین", "اسم نمونه برند")
+        c_name = col("اسم دقیق", "اسم و نوع", "اسم نمونه", "اسم", "نام میوه", "نوع ادویه", "مشخصات محموله")
+        c_res = col("تایید/عدم", "تایید/ عدم", "نتیجه")
+        c_notes = [i for i, h in heads.items() if norm(h).startswith(norm("توضیحات")) and "نتیجه" in sec_of.get(i, "") or h == "Analysis report"]
+        n = 0
+        for r, row in enumerate(ws.iter_rows(min_row=hr + 1, values_only=True), hr + 1):
+            get = lambda i: (row[i - 1] if i and i - 1 < len(row) else None)  # noqa: E731
+            name, sup, code = _clean(get(c_name)), _clean(get(c_sup)), _clean(get(c_code))
+            if not (name or sup or code):
+                continue
+            answers = {}
+            for i, h in heads.items():
+                v = get(i)
+                if v in (None, "") or i in (c_date, c_code, c_sup, c_name, c_res) or i in c_notes:
+                    continue
+                key = (sec_of.get(i, ""), h)
+                if key not in fields:
+                    key = (extra_title, h) if (extra_title, h) in fields else None
+                if key:
+                    answers.setdefault(key[0], {})[key[1]] = _clean(v)[:200]
+            kind_v = answers.get(extra_title, {}).get("نوع", "")
+            title = name or (code if re.search("[آ-ی]", code) else "") or kind_v or prof.title
+            code = (code or f"ARC-{ws.title[:12]}-{r}")[:50]
+            if Sample.objects.filter(code=code, profile=prof, imported=True).exists():
+                continue
+            if Sample.objects.filter(code=code).exists():
+                code = f"{code}-{ws.title[:8]}-{r}"[:60]
+                if Sample.objects.filter(code=code).exists():
+                    continue
+            supplier = None
+            if sup and len(sup) >= 2:
+                supplier = Supplier.objects.filter(name=sup[:200]).first() or Supplier.objects.create(name=sup[:200], group=prof.title[:120])
+            d = _date(str(get(c_date) or "").replace(".", "/")) if get(c_date) else None
+            res = _result(get(c_res))
+            note = " — ".join(_clean(get(i)) for i in c_notes if get(i))[:500]
+            Sample.objects.create(code=code, received_date=d, supplier=supplier, title=title[:200], category=prof.title[:80],
+                                  profile=prof, answers=answers, result=res, result_date=d if res else None, note=note,
+                                  imported=True, created_by=user)
+            n += 1
+        out["samples"] += n
+        out["sheets"].append(f"{ws.title}: {n} نمونه")
     return out
 
 

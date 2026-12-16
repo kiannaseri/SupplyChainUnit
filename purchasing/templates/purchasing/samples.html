@@ -1,46 +1,61 @@
-{% extends "purchasing/base.html" %}{% load scu %}
+{% extends "purchasing/base.html" %}{% load scu static %}
 {% block title %}نمونه و آزمون{% endblock %}
 {% block content %}
-<div class="head"><div><h1>نمونه و آزمون</h1><div class="muted">ثبت نمونه‌های تأمین‌کنندگان، آزمون و نتیجه (تحقیق و توسعه)</div></div>
-  <a class="btn primary" href="/samples/#form">نمونه‌ی جدید</a></div>
+<div class="head"><div><h1>نمونه و آزمون</h1><div class="muted">هر کالا آزمون‌های گروه خودش را می‌گیرد: مواد اولیه، ملزومات یا محصول</div></div>
+  <div class="inline">{% if is_manager %}<a class="btn" href="/samples/profiles/">گروه‌های آزمون</a>{% endif %}<a class="btn primary" href="/samples/#form">نمونه‌ی جدید</a></div></div>
 <div class="kpis">
   <a class="kpi" href="?result="><div class="l">منتظر آزمون</div><div class="v">{{ stats|get_item:""|default:0|fa }}</div></a>
   <a class="kpi" href="?result=approved"><div class="l">تأیید</div><div class="v green">{{ stats|get_item:"approved"|default:0|fa }}</div></a>
   <a class="kpi" href="?result=conditional"><div class="l">مشروط / ارفاقی</div><div class="v amber">{{ stats|get_item:"conditional"|default:0|fa }}</div></a>
   <a class="kpi" href="?result=rejected"><div class="l">رد</div><div class="v red">{{ stats|get_item:"rejected"|default:0|fa }}</div></a>
 </div>
-<form class="card filters" method="get"><label class="field grow">جستجو<input name="q" value="{{ q }}" placeholder="کد، نام نمونه، تأمین‌کننده یا گروه"></label><button class="btn">جستجو</button><a class="btn ghost" href="/samples/">همه</a></form>
-{% if rows %}<div class="card scroll"><table class="t small">
-<thead><tr><th>کد نمونه</th><th>تاریخ دریافت</th><th>نمونه</th><th>گروه</th><th>تأمین‌کننده</th><th>برند</th><th>رنگ / طعم / عطر</th><th>نتیجه</th><th></th></tr></thead>
-<tbody>{% for s in rows %}<tr><td class="num">{{ s.code }}</td><td class="num">{{ s.received_date|jd }}</td><td>{{ s.title }}</td><td>{{ s.category }}</td><td>{{ s.supplier.name }}</td><td>{{ s.brand }}</td>
-<td class="small">{{ s.color }}{% if s.taste %} · {{ s.taste }}{% endif %}{% if s.aroma %} · {{ s.aroma }}{% endif %}</td>
+<div class="tabs" style="margin-bottom:12px"><a class="tab {% if not kind %}on{% endif %}" href="/samples/">همه</a>
+  {% for v, t in kind_choices %}<a class="tab {% if kind == v %}on{% endif %}" href="?kind={{ v }}">{{ t }} <span class="muted small">{{ kinds|get_item:v|default:0|fa }}</span></a>{% endfor %}</div>
+<form class="card filters" method="get">{% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <label class="field">گروه آزمون<select name="profile"><option value="">همه‌ی گروه‌ها</option>{% for gt, ps in groups %}<optgroup label="{{ gt }}">{% for p in ps %}<option value="{{ p.key }}" {% if prof == p.key %}selected{% endif %}>{{ p.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <label class="field grow">جستجو<input name="q" value="{{ q }}" placeholder="کد، نام نمونه، تأمین‌کننده، توضیح"></label><button class="btn">جستجو</button><a class="btn ghost" href="/samples/">پاک کردن</a></form>
+{% if rows %}<div class="card scroll"><div class="muted small" style="margin-bottom:6px">{{ total|fa }} نمونه{% if total > 300 %} · ۳۰۰ مورد آخر نمایش داده می‌شود{% endif %}</div><table class="t small">
+<thead><tr><th>کد نمونه</th><th>تاریخ دریافت</th><th>نمونه</th><th>گروه آزمون</th><th>تأمین‌کننده</th><th>نتیجه</th><th>توضیح</th></tr></thead>
+<tbody>{% for s in rows %}<tr class="link-row{% if cur and cur.id == s.id %} sel-row{% endif %}" onclick="location.href='/samples/{{ s.id }}/#form'"><td class="num"><a href="/samples/{{ s.id }}/#form">{{ s.code }}</a></td><td class="num">{{ s.received_date|jd|default:"—" }}</td><td>{{ s.title }}</td>
+<td>{% if s.profile %}<span class="chip k-{{ s.profile.kind }}">{{ s.profile.get_kind_display }}</span> {{ s.profile.title }}{% else %}{{ s.category|default:"—" }}{% endif %}</td><td>{{ s.supplier.name|default:"—" }}</td>
 <td>{% if s.result %}<span class="chip d-{% if s.result == 'conditional' %}temporary{% else %}{{ s.result }}{% endif %}">{{ s.get_result_display }}</span>{% else %}<span class="muted">منتظر</span>{% endif %}</td>
-<td><a class="btn ghost" href="/samples/{{ s.id }}/#form">باز کردن</a></td></tr>{% endfor %}</tbody></table></div>
-{% else %}<div class="empty">نمونه‌ای ثبت نشده.</div>{% endif %}
-<form method="post" class="card form" id="form" autocomplete="off">{% csrf_token %}
-  <h2>{% if cur %}نمونه‌ی {{ cur.code }}{% else %}ثبت نمونه‌ی جدید{% endif %}</h2>
-  <div class="grid">
+<td class="wrap-cell muted">{{ s.note|truncatechars:70 }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">نمونه‌ای پیدا نشد.</div>{% endif %}
+
+<div class="split" id="form">
+<form method="post" class="split-main card form" autocomplete="off" action="{% if cur %}/samples/{{ cur.id }}/{% else %}/samples/{% endif %}">{% csrf_token %}
+  <div class="head"><h2>{% if cur %}نمونه‌ی {{ cur.code }}{% else %}ثبت نمونه‌ی جدید{% endif %}</h2>{% if cur %}<a class="btn ghost" href="/samples/#form">نمونه‌ی جدید</a>{% endif %}</div>
+  <fieldset class="box"><legend>۱. کالا و گروه آزمون</legend>
+    <div class="grid">
+      <label class="field">کد کالا<input name="item_code" id="item_code" value="{% firstof cur.item.code pre_item.code '' %}" inputmode="numeric" placeholder="مثلاً 1001003061"></label>
+      <label class="field">گروه آزمون<select name="profile" id="profile" required><option value="">انتخاب کنید</option>
+        {% for gt, ps in groups %}<optgroup label="{{ gt }}">{% for p in ps %}<option value="{{ p.key }}" {% if profile.key == p.key %}selected{% endif %}>{{ p.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    </div>
+    <div id="kind-box" class="small" style="margin-top:6px">{% if pre_item %}<span class="chip k-{{ pre_item.kind }}">{{ pre_item.get_kind_display }}</span> {{ pre_item.name }}{% if reason %} <span class="muted">· آزمون‌ها: {{ reason }}</span>{% endif %}{% endif %}</div>
+    <div class="muted small">کد کالا را بزنید تا نوع کالا (مواد اولیه، ملزومات یا محصول) و آزمون‌های همان کالا خودکار بیاید. بدون کد هم می‌شود گروه را دستی انتخاب کرد.</div>
+  </fieldset>
+  <fieldset class="box"><legend>۲. مشخصات نمونه</legend><div class="grid">
     <label class="field">کد نمونه<input name="code" value="{{ cur.code|default:next_code }}" required></label>
     <label class="field">تاریخ دریافت<input name="received_date" value="{% if cur %}{{ cur.received_date|jd }}{% else %}{{ today }}{% endif %}" required></label>
     <label class="field">تأمین‌کننده<input name="supplier" value="{{ cur.supplier.name|default:'' }}" list="sups" required></label>
-    <label class="field">نام نمونه<input name="title" value="{{ cur.title|default:'' }}" required></label>
-    <label class="field">کد کالا (اگر دارد)<input name="item_code" value="{{ cur.item.code|default:'' }}" inputmode="numeric"></label>
-    <label class="field">گروه کالایی<input name="category" value="{{ cur.category|default:'' }}" list="cats"></label>
+    <label class="field">نام دقیق نمونه<input name="title" id="title" value="{% firstof cur.title pre_item.name '' %}" required></label>
     <label class="field">برند<input name="brand" value="{{ cur.brand|default:'' }}"></label>
-    <label class="field">رنگ<input name="color" value="{{ cur.color|default:'' }}"></label>
-    <label class="field">طعم<input name="taste" value="{{ cur.taste|default:'' }}"></label>
-    <label class="field">عطر<input name="aroma" value="{{ cur.aroma|default:'' }}"></label>
-  </div>
-  <fieldset class="box"><legend>آزمون‌ها (نام آزمون، نتیجه، استاندارد، قبول)</legend>
-    {% for t in cur.tests %}<div class="grid"><input name="test_name" value="{{ t.name }}" aria-label="آزمون"><input name="test_result" value="{{ t.result }}" aria-label="نتیجه"><input name="test_standard" value="{{ t.standard }}" aria-label="استاندارد"><select name="test_ok" aria-label="قبول"><option value="1" {% if t.ok %}selected{% endif %}>قبول</option><option value="0" {% if not t.ok %}selected{% endif %}>خارج از حد</option></select></div>{% endfor %}
-    {% for i in blank_tests %}<div class="grid"><input name="test_name" placeholder="مثلاً رطوبت، حل‌شوندگی، کف" aria-label="آزمون"><input name="test_result" placeholder="نتیجه" aria-label="نتیجه"><input name="test_standard" placeholder="استاندارد" aria-label="استاندارد"><select name="test_ok" aria-label="قبول"><option value="1">قبول</option><option value="0">خارج از حد</option></select></div>{% endfor %}
-  </fieldset>
-  <div class="grid">
+  </div></fieldset>
+  <div class="legend-step">۳. آزمون‌ها</div>
+  <div data-tests></div>
+  <fieldset class="box"><legend>۴. نتیجه‌گیری نهایی</legend><div class="grid">
     <label class="field">نتیجه<select name="result">{% for v, t in results %}<option value="{{ v }}" {% if cur.result == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-    <label class="field">توضیحات<input name="note" value="{{ cur.note|default:'' }}"></label>
-  </div>
+    <label class="field grow">توضیحات تکمیلی / Analysis report<input name="note" value="{{ cur.note|default:'' }}"></label>
+  </div></fieldset>
   <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
-  <datalist id="cats"><option value="اسانس و طعم‌دهنده"><option value="کاکائو و قهوه"><option value="فومر و کریمر"><option value="ادویه"><option value="گیاه دارویی"><option value="میوه خشک"><option value="رنگ خوراکی"><option value="بسته‌بندی"></datalist>
-  <div class="actions"><button class="btn primary">ذخیره</button>{% if cur %}<a class="btn ghost" href="/samples/">نمونه‌ی جدید</a>{% endif %}</div>
+  <div class="actions"><button class="btn primary">ذخیره</button></div>
+  {{ profiles_json|json_script:"profiles-data" }}{{ answers|json_script:"answers-data" }}
 </form>
+<aside class="split-list"><div class="card"><h3>سابقه‌ی همین گروه</h3><div id="recent-box">
+  {% if recent %}<ul class="recent">{% for x in recent %}<li><a href="/samples/{{ x.id }}/#form">{{ x.title }}</a> <span class="muted small">{{ x.supplier.name|default:"" }} · {{ x.received_date|jd }}</span> <span class="chip d-{% if x.result == 'conditional' %}temporary{% else %}{{ x.result|default:'none' }}{% endif %}">{{ x.get_result_display }}</span></li>{% endfor %}</ul>
+  {% else %}<div class="muted small">کالا یا گروه آزمون را انتخاب کنید.</div>{% endif %}</div></div>
+  {% if cur and answer_rows %}<div class="card"><h3>خلاصه‌ی نتایج</h3>{% for sec, items in answer_rows %}<div class="small" style="margin-bottom:8px"><b>{{ sec }}</b><div>{% for n, v, std in items %}<span class="muted">{{ n }}:</span> {{ v|fa }}{% if std %} <span class="muted">(استاندارد {{ std|fa }})</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div></div>{% endfor %}</div>{% endif %}
+</aside>
+</div>
+<script src="{% static 'purchasing/tests.js' %}?v=5" defer></script>
 {% endblock %}

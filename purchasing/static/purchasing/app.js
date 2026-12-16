@@ -122,3 +122,54 @@
     if (code.value) look();
   }
 })();
+
+// ---- photo picker: camera or gallery/files, previews, remove, shrink on the phone before upload ----
+(function () {
+  const MAX = 1600;
+  const canMove = (() => { try { return !!new DataTransfer(); } catch (e) { return false; } })();
+  async function shrink(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 400 * 1024) return file;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.85));
+      return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+    } catch (e) { return file; }
+  }
+  document.querySelectorAll("[data-photo-pick]").forEach((box) => {
+    const cam = box.querySelector("[data-camera]"), gal = box.querySelector("[data-gallery]");
+    const prev = box.querySelector("[data-previews]"), count = box.querySelector("[data-count]");
+    const form = box.closest("form"), submitRow = form && form.querySelector("[data-photo-submit]");
+    let files = [];
+    function sync() {
+      if (canMove) {
+        const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); gal.files = dt.files;
+        cam.value = "";
+      }
+      count.textContent = files.length ? `${files.length.toLocaleString("fa-IR")} عکس آماده` : "";
+      if (submitRow) submitRow.hidden = !files.length;
+      prev.innerHTML = "";
+      files.forEach((f, i) => {
+        const fig = document.createElement("figure");
+        const img = document.createElement("img"); img.alt = "پیش‌نمایش"; img.src = URL.createObjectURL(f);
+        img.onload = () => URL.revokeObjectURL(img.src);
+        const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "حذف این عکس");
+        x.onclick = () => { files.splice(i, 1); sync(); };
+        fig.append(img, x); prev.append(fig);
+      });
+    }
+    async function add(input) {
+      const picked = [...input.files];
+      if (!canMove) { files = [...(cam.files || []), ...(gal.files || [])]; sync(); return; }
+      count.textContent = "در حال آماده‌سازی عکس…";
+      for (const f of picked) files.push(await shrink(f));
+      if (files.length > 12) { files = files.slice(0, 12); alert("حداکثر ۱۲ عکس."); }
+      sync();
+    }
+    cam.addEventListener("change", () => add(cam));
+    gal.addEventListener("change", () => add(gal));
+  });
+})();

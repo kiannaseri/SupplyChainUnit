@@ -12,7 +12,7 @@ from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from . import jdate
-from .models import (BomLine, BuyerRating, Defect, DefectAction, FollowUp, Inbound, Inquiry, Item, ItemPlan, Notification, OutsourceJob,
+from .models import (BomLine, Photo, TestProfile, BuyerRating, Defect, DefectAction, FollowUp, Inbound, Inquiry, Item, ItemPlan, Notification, OutsourceJob,
                      PurchaseOrder, PurchaseRecord, Reminder, Request, Sample, Settings, StockReturn, Supplier, Target, WorkReport,
                      display_name)
 from .services import Invalid, buyers, date, is_manager, managers, notify, number, text
@@ -202,8 +202,9 @@ def _tests(data):
 
 
 def save_sample(user, data, s=None):
+    from . import testing
     s = s or Sample(created_by=user)
-    s.code = text(data.get("code"), 30, "کد نمونه", True)
+    s.code = text(data.get("code"), 60, "کد نمونه", True)
     if Sample.objects.filter(code=s.code).exclude(pk=s.pk).exists():
         raise Invalid("این کد نمونه قبلاً ثبت شده است.")
     s.received_date = date(data.get("received_date"), "تاریخ دریافت")
@@ -211,10 +212,16 @@ def save_sample(user, data, s=None):
     s.supplier = Supplier.objects.filter(name=name).first() or Supplier.objects.create(name=name)
     code = jdate.latin(data.get("item_code") or "")
     s.item = Item.objects.filter(code=code).first() if code else None
+    if code and s.item is None:
+        raise Invalid("این کد کالا پیدا نشد. کد را درست کنید یا خالی بگذارید.")
     s.title = text(data.get("title"), 200, "نام نمونه", True)
-    for f, n in (("category", 80), ("brand", 80), ("color", 120), ("taste", 120), ("aroma", 120), ("note", 500)):
-        setattr(s, f, text(data.get(f), n))
-    s.tests = _tests(data)
+    s.profile = TestProfile.objects.filter(key=data.get("profile") or "", active=True).first()
+    if s.profile is None:
+        raise Invalid("گروه آزمون را انتخاب کنید.")
+    s.category = s.profile.title[:80]
+    s.brand = text(data.get("brand"), 80)
+    s.note = text(data.get("note"), 500)
+    s.answers = testing.read_answers(s.profile, data)
     res = data.get("result") or ""
     if res not in Sample.Result.values:
         raise Invalid("نتیجه نامعتبر است.")
@@ -222,7 +229,16 @@ def save_sample(user, data, s=None):
         s.result_date = jdate.today()
     s.result = res
     s.save()
+    if s.item and not s.item.test_profile_id:  # از این به بعد این کالا همین آزمون‌ها را می‌گیرد
+        Item.objects.filter(pk=s.item.pk).update(test_profile=s.profile)
     return s
+
+
+def recent_samples(profile, exclude=None, n=8):
+    qs = Sample.objects.filter(profile=profile).select_related("supplier").order_by("-received_date", "-id")
+    if exclude:
+        qs = qs.exclude(pk=exclude)
+    return list(qs[:n])
 
 
 # ---------------------------------------------------------------- ورود بار
@@ -268,15 +284,23 @@ def save_inbound(user, data, inb=None):
         inb.visual_ok = {"1": True, "0": False}.get(data.get("visual_ok"))
     if "test_name" in data:
         inb.tests = _tests(data)
+    from . import testing
+    if "profile" in data:
+        inb.profile = TestProfile.objects.filter(key=data.get("profile") or "", active=True).first()
+        inb.answers = testing.read_answers(inb.profile, data)
+    elif inb.profile_id is None:
+        inb.profile = testing.guess(inb.item)[0]
     stage = 1
     if inb.arrived_at and inb.net_qty is not None:
         stage = 2
     if stage == 2 and inb.visual_ok is not None:
         stage = 3
-    if stage == 3 and inb.tests:
+    if stage == 3 and (inb.tests or inb.answers):
         stage = 4
     inb.stage = stage
     inb.save()
+    if inb.profile_id and inb.answers and not inb.item.test_profile_id:
+        Item.objects.filter(pk=inb.item_id).update(test_profile=inb.profile)
     return inb
 
 
@@ -442,7 +466,11 @@ def save_plan(data):
     p.save()
     if (data.get("buyer") or "").isdigit():
         item.default_assignee = buyers().filter(pk=int(data["buyer"])).first() or item.default_assignee
-        item.save(update_fields=["default_assignee"])
+    if data.get("kind") in Item.Kind.values:
+        item.kind = data["kind"]
+    if "test_profile" in data:
+        item.test_profile = TestProfile.objects.filter(key=data.get("test_profile") or "").first()
+    item.save(update_fields=["default_assignee", "kind", "test_profile"])
     return p
 
 
@@ -777,3 +805,51 @@ def report_data(d_from, d_to, buyer=None, supplier=None):
                 "damage": round(float(sum((v[0] for v in dm.values()), D0) * 100 / sum((v[1] for v in dm.values()), D0)), 2)
                 if sum((v[1] for v in dm.values()), D0) else None, "limit": float(Settings.get().damage_limit)},
     }
+
+
+# ---------------------------------------------------------------- عکس خرابی و مرجوعی
+MAX_PHOTOS, MAX_PHOTO_BYTES, MAX_SIDE = 12, 20 * 1024 * 1024, 1600
+
+
+def save_photos(user, files, defect=None, stock_return=None):
+    """Re-encodes each picture as JPEG (max 1600 px). Re-encoding drops EXIF, so the phone's GPS location is not kept."""
+    from io import BytesIO
+
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    files = [f for f in files if f and f.size]
+    if not files:
+        return 0
+    have = Photo.objects.filter(defect=defect, stock_return=stock_return).count()
+    if have + len(files) > MAX_PHOTOS:
+        raise Invalid(f"حداکثر {jdate.fa(MAX_PHOTOS)} عکس برای هر پرونده.")
+    done = 0
+    for f in files:
+        if f.size > MAX_PHOTO_BYTES:
+            raise Invalid(f"عکس «{f.name[:40]}» بیشتر از ۲۰ مگابایت است.")
+        try:
+            img = Image.open(f)
+            img.load()
+            img = ImageOps.exif_transpose(img)
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            raise Invalid(f"فایل «{f.name[:40]}» عکس نیست یا خراب است. فقط عکس (JPG، PNG، HEIC تبدیل‌شده) بفرستید.")
+        if img.mode not in ("RGB", "L"):
+            bg = Image.new("RGB", img.size, "white")
+            bg.paste(img, mask=img.getchannel("A") if "A" in img.getbands() else None)
+            img = bg
+        img.thumbnail((MAX_SIDE, MAX_SIDE))
+        buf = BytesIO()
+        img.convert("RGB").save(buf, "JPEG", quality=85, optimize=False)
+        p = Photo(defect=defect, stock_return=stock_return, uploaded_by=user, width=img.width, height=img.height)
+        p.image.save("photo.jpg", ContentFile(buf.getvalue()), save=False)
+        p.save()
+        done += 1
+    return done
+
+
+def delete_photo(user, photo):
+    if not (is_manager(user) or photo.uploaded_by_id == user.id):
+        raise Invalid("فقط کسی که عکس را گذاشته یا مدیر می‌تواند آن را پاک کند.")
+    photo.image.delete(save=False)
+    photo.delete()

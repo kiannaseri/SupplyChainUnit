@@ -1,4 +1,4 @@
-{% extends "purchasing/base.html" %}{% load scu %}
+{% extends "purchasing/base.html" %}{% load scu static %}
 {% block title %}ورود بار و کنترل کیفی{% endblock %}
 {% block content %}
 <div class="head"><div><h1>ورود بار و کنترل کیفی</h1><div class="muted">فرم SC-FR-03/01 · پنج مرحله</div></div>
@@ -42,9 +42,13 @@
   <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۳. بررسی ظاهری انبار</legend><div class="grid">
     <label class="field">وضعیت ظاهری<select name="visual_ok"><option value="">بررسی نشده</option><option value="1" {% if cur.visual_ok == True %}selected{% endif %}>مناسب</option><option value="0" {% if cur.visual_ok == False %}selected{% endif %}>نامناسب</option></select></label>
     <label class="field">شرح<input name="visual_note" value="{{ cur.visual_note }}"></label></div></fieldset>
-  <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۴. آزمون آزمایشگاه (نتیجه در برابر استاندارد)</legend>
-    {% for t in cur.tests %}<div class="grid"><input name="test_name" value="{{ t.name }}" aria-label="آزمون"><input name="test_result" value="{{ t.result }}" aria-label="نتیجه"><input name="test_standard" value="{{ t.standard }}" aria-label="استاندارد"><select name="test_ok" aria-label="وضعیت"><option value="1" {% if t.ok %}selected{% endif %}>قبول</option><option value="0" {% if not t.ok %}selected{% endif %}>خارج از حد</option></select></div>{% endfor %}
-    {% for i in blank_tests %}<div class="grid"><input name="test_name" placeholder="رطوبت، خاکستر، رنگ مصنوعی، حسی…" aria-label="آزمون"><input name="test_result" placeholder="نتیجه" aria-label="نتیجه"><input name="test_standard" placeholder="مثلاً حداکثر ۱۲٪" aria-label="استاندارد"><select name="test_ok" aria-label="وضعیت"><option value="1">قبول</option><option value="0">خارج از حد</option></select></div>{% endfor %}
+  <fieldset class="box"><legend>۴. آزمون آزمایشگاه</legend>
+    <div class="grid"><label class="field">گروه آزمون<select name="profile" id="profile" {% if cur.stage == 5 %}disabled{% endif %}><option value="">بدون آزمون</option>
+      {% for gt, ps in groups %}<optgroup label="{{ gt }}">{% for p in ps %}<option value="{{ p.key }}" {% if iprof.key == p.key %}selected{% endif %}>{{ p.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <div class="field"><span class="muted small">نوع کالا</span><div><span class="chip k-{{ cur.item.kind|default:'other' }}">{{ cur.item.get_kind_display|default:"نامشخص" }}</span>{% if ireason %} <span class="muted small">· {{ ireason }}</span>{% endif %}</div></div></div>
+    <div data-tests {% if cur.stage == 5 %}data-locked="1"{% endif %}></div>
+    {% for t in cur.tests %}<div class="muted small">{{ t.name }}: {{ t.result }}{% if t.standard %} (استاندارد {{ t.standard }}){% endif %}</div>{% endfor %}
+    {{ profiles_json|json_script:"profiles-data" }}{{ answers|json_script:"answers-data" }}
   </fieldset>
   {% endif %}
   <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
@@ -64,4 +68,5 @@
   <div class="muted small" style="margin-top:8px">ضایعات یا مرجوعی، خودکار پرونده‌ی خرابی می‌سازد و در امتیاز تأمین‌کننده حساب می‌شود.</div>
   {% else %}<div class="muted">تصمیم نهایی با مدیر است.</div>{% endif %}
 </section>{% endif %}
+<script src="{% static 'purchasing/tests.js' %}?v=5" defer></script>
 {% endblock %}

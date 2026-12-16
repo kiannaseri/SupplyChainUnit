@@ -146,3 +146,25 @@ html, body { overflow-x: clip; }
 /* Vazirmatn everywhere, including form controls and charts */
 button, input, select, textarea, table, svg text { font-family: inherit; }
 h1, h2, h3 { font-weight: 800; letter-spacing: 0; } th { font-weight: 600; } .kpi .v { font-weight: 800; }
+
+/* test groups */
+.chip.k-raw { background: #e6f4f1; color: #0f766e; } .chip.k-packaging { background: #fff4e5; color: #b45309; }
+.chip.k-product { background: #eef2ff; color: #4338ca; } .chip.k-other { background: #f1f5f9; color: #475569; } .chip.d-none { background: #f1f5f9; color: #64748b; }
+.legend-step { font-weight: 700; margin: 14px 2px 6px; }
+.tests-head { margin: 4px 0 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+fieldset.tests .grid { grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.field.measure > span { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.field.measure .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+ul.recent { list-style: none; margin: 6px 0 0; padding: 0; } ul.recent li { padding: 7px 0; border-bottom: 1px solid #edeff2; font-size: 13px; }
+
+/* photos */
+.vh { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.photo-btn { gap: 6px; } .photo-btn svg { width: 20px; height: 20px; }
+.previews, .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+.previews:empty { display: none; }
+.previews figure, .gallery figure { position: relative; margin: 0; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #eef1f4; border: 1px solid var(--line); }
+.previews img, .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.previews .x, .gallery .x { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(15, 23, 42, .7); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.gallery form { margin: 0; }
+.thumbs { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; } .thumbs img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; display: block; }
+.small-btn { min-height: 32px; padding: 4px 10px; font-size: 13px; }

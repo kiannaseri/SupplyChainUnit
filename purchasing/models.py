@@ -1,5 +1,7 @@
 """Stage 1 of a purchase: the manager announces a need and assigns it to a buyer; the buyer records price inquiries;
 the manager approves, rejects or temporarily approves an inquiry. Approved inquiries become purchase history."""
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -10,10 +12,44 @@ def display_name(u):
     return (u.get_full_name() or u.username) if u else ""
 
 
+class TestProfile(models.Model):
+    """مجموعه‌ی آزمون‌های یک گروه کالا (برگرفته از شیت‌های بایگانی نمونه‌ها)."""
+    class Kind(models.TextChoices):
+        RAW = "raw", "مواد اولیه"
+        PACKAGING = "packaging", "ملزومات"
+        PRODUCT = "product", "محصول"
+
+    key = models.CharField(max_length=60, unique=True)
+    title = models.CharField("عنوان", max_length=120)
+    kind = models.CharField("نوع", max_length=12, choices=Kind.choices)
+    keywords = models.JSONField(default=list, blank=True)
+    sections = models.JSONField(default=list, blank=True)
+    source = models.CharField(max_length=200, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["kind", "title"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def field_count(self):
+        return sum(len(s.get("fields", [])) for s in self.sections)
+
+
 class Item(models.Model):
+    class Kind(models.TextChoices):
+        RAW = "raw", "مواد اولیه"
+        PACKAGING = "packaging", "ملزومات"
+        PRODUCT = "product", "محصول"
+        OTHER = "other", "سایر"
+
     code = models.CharField("کد کالا", max_length=30, unique=True)
     name = models.CharField("نام کالا", max_length=200)
     unit = models.CharField("واحد سنجش", max_length=30, blank=True)
+    kind = models.CharField("نوع کالا", max_length=12, choices=Kind.choices, blank=True, default="")
+    test_profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="items")
     default_assignee = models.ForeignKey(USER, verbose_name="مسئول پیگیری پیش‌فرض", on_delete=models.SET_NULL, null=True,
                                          blank=True, related_name="+")
 
@@ -284,9 +320,12 @@ class Sample(models.Model):
         TEMPORARY = "temporary", "موقت"
         REJECTED = "rejected", "رد"
 
-    code = models.CharField("کد نمونه", max_length=30, unique=True)
-    received_date = models.DateField("تاریخ دریافت")
-    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="samples")
+    code = models.CharField("کد نمونه", max_length=60, unique=True)
+    received_date = models.DateField("تاریخ دریافت", null=True, blank=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="samples", null=True, blank=True)
+    profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
+    answers = models.JSONField("نتایج آزمون", default=dict, blank=True)
+    imported = models.BooleanField(default=False)
     item = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
     title = models.CharField("نام نمونه", max_length=200)
     category = models.CharField("گروه کالایی", max_length=80, blank=True)
@@ -336,7 +375,9 @@ class Inbound(models.Model):
     expiry_date = models.DateField(null=True, blank=True)
     visual_ok = models.BooleanField(null=True)
     visual_note = models.CharField(max_length=300, blank=True)
-    tests = models.JSONField(default=list, blank=True)  # [{name, result, standard, ok}]
+    tests = models.JSONField(default=list, blank=True)  # [{name, result, standard, ok}] (قدیمی)
+    profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="inbounds")
+    answers = models.JSONField("نتایج آزمون", default=dict, blank=True)
     stage = models.PositiveSmallIntegerField(choices=Stage.choices, default=Stage.ANNOUNCED)
     decision = models.CharField(max_length=12, choices=Decision.choices, blank=True, default="")
     decision_note = models.CharField(max_length=300, blank=True)
@@ -480,3 +521,22 @@ class BuyerRating(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["buyer", "year", "month"], name="rating_unique")]
+
+
+def _photo_path(obj, filename):
+    folder = f"defects/{obj.defect_id}" if obj.defect_id else f"returns/{obj.stock_return_id}"
+    return f"{folder}/{uuid.uuid4().hex}.jpg"
+
+
+class Photo(models.Model):
+    """عکس پرونده‌ی خرابی یا مرجوعی (از دوربین یا گالری). روی سرور دوباره ذخیره می‌شود تا اطلاعات مکان و EXIF پاک شود."""
+    defect = models.ForeignKey(Defect, on_delete=models.CASCADE, null=True, blank=True, related_name="photos")
+    stock_return = models.ForeignKey("StockReturn", on_delete=models.CASCADE, null=True, blank=True, related_name="photos")
+    image = models.FileField(upload_to=_photo_path)
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(USER, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
