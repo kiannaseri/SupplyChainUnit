@@ -12,7 +12,7 @@ from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from . import jdate
-from .models import (BomLine, Photo, TestProfile, BuyerRating, Defect, DefectAction, FollowUp, Inbound, Inquiry, Item, ItemPlan, Notification, OutsourceJob,
+from .models import (BomLine, Photo, QcGroup, TestProfile, BuyerRating, Defect, DefectAction, FollowUp, Inbound, Inquiry, Item, ItemPlan, Notification, OutsourceJob,
                      PurchaseOrder, PurchaseRecord, Reminder, Request, Sample, Settings, StockReturn, Supplier, Target, WorkReport,
                      display_name)
 from .services import Invalid, buyers, date, is_manager, managers, notify, number, text
@@ -236,6 +236,10 @@ def save_sample(user, data, s=None):
     s.brand = text(data.get("brand"), 80)
     s.note = text(data.get("note"), 500)
     s.answers = testing.read_answers(s.profile, data)
+    from . import qc
+    if "qc_group" in data:
+        s.qc_group = QcGroup.objects.filter(key=data.get("qc_group") or "", active=True).first()
+        s.pre_checks = qc.read_pre(s.qc_group, data)
     res = data.get("result") or ""
     if res not in Sample.Result.values:
         raise Invalid("نتیجه نامعتبر است.")
@@ -245,6 +249,8 @@ def save_sample(user, data, s=None):
     s.save()
     if s.item and not s.item.test_profile_id:  # از این به بعد این کالا همین آزمون‌ها را می‌گیرد
         Item.objects.filter(pk=s.item.pk).update(test_profile=s.profile)
+    if s.item and s.qc_group_id and s.pre_checks and not s.item.qc_group_id:
+        Item.objects.filter(pk=s.item.pk).update(qc_group=s.qc_group)
     return s
 
 
@@ -296,23 +302,32 @@ def save_inbound(user, data, inb=None):
         inb.visual_ok = {"1": True, "0": False}.get(data.get("visual_ok"))
     if "test_name" in data:
         inb.tests = _tests(data)
-    from . import testing
-    if "profile" in data:
-        inb.profile = TestProfile.objects.filter(key=data.get("profile") or "", active=True).first()
-        inb.answers = testing.read_answers(inb.profile, data)
-    elif inb.profile_id is None:
-        inb.profile = testing.guess(inb.item)[0]
+    from . import qc
+    if "qc_group" in data:
+        inb.qc_group = QcGroup.objects.filter(key=data.get("qc_group") or "", active=True).first()
+        inb.qc_results = qc.read_post(inb.qc_group, data)
+        res = data.get("lab_result") or ""
+        inb.lab_result = res if res in ("pass", "fail", "conditional") else ""
+        inb.lab_inspector = text(data.get("lab_inspector"), 80)
+        inb.lab_date = opt_date(data.get("lab_date"), "تاریخ آزمون") if (data.get("lab_date") or "").strip() else inb.lab_date
+        inb.lab_note = text(data.get("lab_note"), 500)
+        if inb.lab_result and not inb.lab_date:
+            inb.lab_date = jdate.today()
+        if inb.lab_result in ("fail", "conditional") and not inb.lab_note:
+            raise Invalid("برای نتیجه‌ی مردود یا مشروط، «توضیحات و اقدام اصلاحی» را بنویسید.")
+    elif inb.qc_group_id is None:
+        inb.qc_group = qc.guess(inb.item)[0]
     stage = 1
     if inb.arrived_at and inb.net_qty is not None:
         stage = 2
     if stage == 2 and inb.visual_ok is not None:
         stage = 3
-    if stage == 3 and (inb.tests or inb.answers):
+    if stage == 3 and inb.lab_result:
         stage = 4
     inb.stage = stage
     inb.save()
-    if inb.profile_id and inb.answers and not inb.item.test_profile_id:
-        Item.objects.filter(pk=inb.item_id).update(test_profile=inb.profile)
+    if inb.qc_group_id and inb.qc_results and not inb.item.qc_group_id:  # از این به بعد همین گروه برای این کالا
+        Item.objects.filter(pk=inb.item_id).update(qc_group=inb.qc_group)
     return inb
 
 
@@ -329,6 +344,8 @@ def decide_inbound(user, inb, decision, note):
     note = text(note, 300)
     if decision != "accepted" and not note:
         raise Invalid("برای ارفاق یا مرجوعی، توضیح لازم است.")
+    if decision == "accepted" and inb.lab_result == "fail":
+        raise Invalid("نتیجه‌ی آزمون این محموله «مردود» است؛ مجوز ارفاقی یا مرجوعی را انتخاب کنید.")
     if decision == "accepted" and any(not t.get("ok") for t in inb.tests):
         raise Invalid("آزمونی خارج از حد است؛ ارفاق یا مرجوعی را انتخاب کنید.")
     inb.decision, inb.decision_note, inb.decided_by, inb.decided_at, inb.stage = decision, note, user, timezone.now(), Inbound.Stage.DECIDED
@@ -474,7 +491,9 @@ def save_plan(data):
         item.kind = data["kind"]
     if "test_profile" in data:
         item.test_profile = TestProfile.objects.filter(key=data.get("test_profile") or "").first()
-    item.save(update_fields=["default_assignee", "kind", "test_profile"])
+    if "qc_group" in data:
+        item.qc_group = QcGroup.objects.filter(key=data.get("qc_group") or "").first()
+    item.save(update_fields=["default_assignee", "kind", "test_profile", "qc_group"])
     return p
 
 

@@ -57,6 +57,13 @@ def import_workbook(path, months=None):
     first.close()  # Windows: an open handle stops the temp file from being deleted
     if len(names & set(TestProfile.objects.values_list("key", flat=True))) >= 3:
         return import_sample_archive(path)
+    if {"لیست کالاها", "آزمون و کنترل کیفیت"} <= names:
+        from .qc import import_grouping
+        g = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        try:
+            return {"qc": import_grouping(g)}
+        finally:
+            g.close()
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         out = {"items": 0, "suppliers": 0, "purchases": 0, "bom": 0, "targets": 0, "stock": 0, "sheets": []}

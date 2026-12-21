@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from . import jdate, ops
 from . import services as s
-from .models import (BuyerRating, Photo, TestProfile, Defect, Inbound, Inquiry, Item, OutsourceJob, PurchaseOrder, PurchaseRecord, Reminder, Sample, Settings, StockReturn,
+from .models import (BuyerRating, Photo, QcGroup, TestProfile, Defect, Inbound, Inquiry, Item, OutsourceJob, PurchaseOrder, PurchaseRecord, Reminder, Sample, Settings, StockReturn,
                      Supplier)
 from .views import manager_only
 
@@ -69,10 +69,12 @@ def plan_page(request):
     code = jdate.latin(request.GET.get("code") or "")
     item = Item.objects.filter(code=code).select_related("plan").first() if code else None
     plan = getattr(item, "plan", None) if item else None
-    from . import testing
+    from . import qc, testing
     return render(request, "purchasing/plan.html", {"item": item, "plan": plan, "buyers": s.buyers(), "code": code,
                                                     "kinds": Item.Kind.choices, "groups": testing.grouped(),
                                                     "guess": testing.guess(item) if item else (None, ""),
+                                                    "qc_groups": QcGroup.objects.filter(active=True),
+                                                    "qc_guess": qc.guess(item)[0] if item else None,
                                                     "rop": ops.reorder_point(plan) if plan else None})
 
 
@@ -124,7 +126,7 @@ def orders_page(request, pk=None):
 # ---------------------------------------------------------------- نمونه و آزمون
 @login_required
 def samples_page(request, pk=None):
-    from . import testing
+    from . import qc, testing
     cur = get_object_or_404(Sample.objects.select_related("profile", "item", "supplier"), pk=pk) if pk else None
     if request.method == "POST":
         smp, err = _run(request, lambda: ops.save_sample(request.user, request.POST, cur), "نمونه ذخیره شد.")
@@ -155,7 +157,10 @@ def samples_page(request, pk=None):
         "answers": cur.answers if cur else {}, "profile": profile, "reason": reason, "pre_item": pre_item,
         "answer_rows": testing.rows(cur.profile, cur.answers) if cur else [],
         "recent": ops.recent_samples(cur.profile, cur.id) if cur and cur.profile else [],
-        "next_code": _next_sample_code(), "today": jdate.today_str()})
+        "next_code": _next_sample_code(), "today": jdate.today_str(),
+        "qc_groups": QcGroup.objects.filter(active=True), "qc_json": qc.as_json(), "pre_status": qc.PRE_STATUS,
+        "sqg": cur.qc_group if cur and cur.qc_group else qc.guess(cur.item if cur and cur.item else pre_item)[0],
+        "pre_saved": cur.pre_checks if cur else {}})
 
 
 def _next_sample_code():
@@ -181,6 +186,10 @@ def tests_match(request):
         return JsonResponse(out, json_dumps_params={"ensure_ascii": False})
     else:
         p, out["reason"] = testing.guess(item) if item else testing.guess(None, name=name, kind="raw")
+    if item:
+        from . import qc
+        g = qc.guess(item)[0]
+        out["qc_group"] = g.key if g else None
     if p:
         out["profile"] = p.key
         out["recent"] = [{"id": x.id, "code": x.code, "title": x.title, "supplier": x.supplier.name if x.supplier else "",
@@ -233,10 +242,15 @@ def inbound_page(request, pk=None):
     if request.GET.get("all") != "1":
         qs = qs.exclude(stage=5)
     steps = [(v, t, cur and (v < cur.stage or cur.stage == 5), cur and v == cur.stage and cur.stage != 5) for v, t in Inbound.Stage.choices]
-    from . import testing
-    iprof, ireason = (cur.profile, "") if cur and cur.profile else testing.guess(cur.item) if cur else (None, "")
-    return render(request, "purchasing/inbound.html", {"groups": testing.grouped(), "profiles_json": testing.as_json(), "iprof": iprof,
-                                                        "ireason": ireason, "answers": cur.answers if cur else {},"rows": qs[:300], "cur": cur, "steps": steps, "suppliers": _suppliers(),
+    from . import qc
+    qg, qreason = (cur.qc_group, "") if cur and cur.qc_group else qc.guess(cur.item) if cur else (None, "")
+    results = dict(cur.qc_results) if cur else {}
+    if cur and qg and not results:  # حد مجاز دفعه‌ی قبل همین کالا
+        results = {k: {"limit": v} for k, v in qc.last_limits(cur.item, qg, cur.id).items()}
+    qsum, qtot = qc.summary()
+    return render(request, "purchasing/inbound.html", {"qc_groups": QcGroup.objects.filter(active=True), "qc_json": qc.as_json(), "qg": qg,
+                                                        "qreason": qreason, "qc_results": results, "post_status": qc.POST_STATUS,
+                                                        "qsum": qsum, "qtot": qtot,"rows": qs[:300], "cur": cur, "steps": steps, "suppliers": _suppliers(),
                                                         "orders": ops.visible_orders(request.user).exclude(stage__in=("received", "cancelled")),
                                                         "all": request.GET.get("all") == "1", "now": jdate.today_str() + " " + jdate.timezone.localtime().strftime("%H:%M"),
                                                         "blank_tests": range(max(0, 5 - len(cur.tests if cur else [])))})

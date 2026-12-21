@@ -42,13 +42,22 @@
   <fieldset class="box" {% if cur.stage == 5 %}disabled{% endif %}><legend>۳. بررسی ظاهری انبار</legend><div class="grid">
     <label class="field">وضعیت ظاهری<select name="visual_ok"><option value="">بررسی نشده</option><option value="1" {% if cur.visual_ok == True %}selected{% endif %}>مناسب</option><option value="0" {% if cur.visual_ok == False %}selected{% endif %}>نامناسب</option></select></label>
     <label class="field">شرح<input name="visual_note" value="{{ cur.visual_note }}"></label></div></fieldset>
-  <fieldset class="box"><legend>۴. آزمون آزمایشگاه</legend>
-    <div class="grid"><label class="field">گروه آزمون<select name="profile" id="profile" {% if cur.stage == 5 %}disabled{% endif %}><option value="">بدون آزمون</option>
-      {% for gt, ps in groups %}<optgroup label="{{ gt }}">{% for p in ps %}<option value="{{ p.key }}" {% if iprof.key == p.key %}selected{% endif %}>{{ p.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
-      <div class="field"><span class="muted small">نوع کالا</span><div><span class="chip k-{{ cur.item.kind|default:'other' }}">{{ cur.item.get_kind_display|default:"نامشخص" }}</span>{% if ireason %} <span class="muted small">· {{ ireason }}</span>{% endif %}</div></div></div>
-    <div data-tests {% if cur.stage == 5 %}data-locked="1"{% endif %}></div>
+  <fieldset class="box lab"><legend>۴. آزمون‌های کنترل کیفیت بعد از ورود بار</legend>
+    <div class="grid">
+      <label class="field">گروه کالایی<select name="qc_group" id="qc_group" {% if cur.stage == 5 %}disabled{% endif %}><option value="">انتخاب کنید</option>
+        {% regroup qc_groups by main as mains %}{% for m in mains %}<optgroup label="{{ m.grouper }}">{% for g in m.list %}<option value="{{ g.key }}" {% if qg.key == g.key %}selected{% endif %}>{{ g.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <div class="field"><span class="muted small">کالا</span><div class="small">{% if cur.item.group_code %}<span class="chip">{{ cur.item.group_code|fa }}</span> {{ cur.item.group_sub }}{% else %}<span class="chip k-{{ cur.item.kind|default:'other' }}">{{ cur.item.get_kind_display|default:"نامشخص" }}</span>{% endif %}{% if qreason %} <span class="muted">· گروه: {{ qreason }}</span>{% endif %}</div></div>
+    </div>
+    <div data-qc {% if cur.stage == 5 %}data-locked="1"{% endif %}></div>
+    <div class="grid lab-result">
+      <label class="field">نتیجه نهایی محموله<select name="lab_result" {% if cur.stage == 5 %}disabled{% endif %}><option value="">هنوز آزمون نشده</option>{% for v, t in post_status %}<option value="{{ v }}" {% if cur.lab_result == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+      <label class="field">بازرس کنترل کیفیت<input name="lab_inspector" value="{% firstof cur.lab_inspector request.user.get_full_name '' %}" {% if cur.stage == 5 %}disabled{% endif %}></label>
+      <label class="field">تاریخ آزمون<input name="lab_date" value="{% if cur.lab_date %}{{ cur.lab_date|jd }}{% else %}{{ today }}{% endif %}" {% if cur.stage == 5 %}disabled{% endif %}></label>
+      <label class="field">توضیحات و اقدام اصلاحی<input name="lab_note" value="{{ cur.lab_note }}" {% if cur.stage == 5 %}disabled{% endif %}></label>
+    </div>
+    <div class="muted small">وضعیت هر آزمون اگر حد مجاز عددی باشد (مثل «حداکثر ۱۲» یا «۱۰-۱۲») خودکار پیشنهاد می‌شود. حد مجاز دفعه‌ی بعد همین کالا خودش پر می‌شود.</div>
     {% for t in cur.tests %}<div class="muted small">{{ t.name }}: {{ t.result }}{% if t.standard %} (استاندارد {{ t.standard }}){% endif %}</div>{% endfor %}
-    {{ profiles_json|json_script:"profiles-data" }}{{ answers|json_script:"answers-data" }}
+    {{ qc_json|json_script:"qc-data" }}{{ qc_results|json_script:"qc-results" }}
   </fieldset>
   {% endif %}
   <datalist id="sups">{% for n in suppliers %}<option value="{{ n }}">{% endfor %}</datalist>
@@ -57,16 +66,21 @@
 </form>
 {% if cur %}
 <section class="card"><h2>۵. تصمیم نهایی</h2>
+  {% if cur.lab_result %}<div class="small" style="margin-bottom:8px">نتیجه‌ی کنترل کیفیت: <span class="chip q-{{ cur.lab_result }}">{{ cur.get_lab_result_display }}</span>{% if cur.lab_note %} — {{ cur.lab_note }}{% endif %}{% if cur.lab_inspector %} <span class="muted">· {{ cur.lab_inspector }}</span>{% endif %}</div>{% endif %}
   {% if cur.stage == 5 %}<div class="alert info">{{ cur.get_decision_display }}{% if cur.decision_note %} — {{ cur.decision_note }}{% endif %} · {{ cur.decided_by.get_full_name|default:cur.decided_by.username }} · {{ cur.decided_at|jdt }}</div>
   {% elif is_manager %}
   <form method="post" class="decide">{% csrf_token %}<input type="hidden" name="act" value="decide">
-    <label class="opt"><input type="radio" name="decision" value="accepted" required> تأیید و رسید انبار</label>
-    <label class="opt"><input type="radio" name="decision" value="concession"> مجوز ارفاقی</label>
-    <label class="opt"><input type="radio" name="decision" value="returned"> مرجوعی به تأمین‌کننده</label>
+    <label class="opt"><input type="radio" name="decision" value="accepted" required {% if cur.lab_result == 'pass' %}checked{% endif %} {% if cur.lab_result == 'fail' %}disabled{% endif %}> تأیید و رسید انبار</label>
+    <label class="opt"><input type="radio" name="decision" value="concession" {% if cur.lab_result == 'conditional' %}checked{% endif %}> مجوز ارفاقی</label>
+    <label class="opt"><input type="radio" name="decision" value="returned" {% if cur.lab_result == 'fail' %}checked{% endif %}> مرجوعی به تأمین‌کننده</label>
     <label class="field inline grow">توضیح (برای ارفاق و مرجوعی لازم)<input name="decision_note"></label>
     <button class="btn primary">ثبت تصمیم</button></form>
   <div class="muted small" style="margin-top:8px">ضایعات یا مرجوعی، خودکار پرونده‌ی خرابی می‌سازد و در امتیاز تأمین‌کننده حساب می‌شود.</div>
   {% else %}<div class="muted">تصمیم نهایی با مدیر است.</div>{% endif %}
 </section>{% endif %}
-<script src="{% static 'purchasing/tests.js' %}?v=5" defer></script>
+{% if qsum %}<section class="card" style="margin-top:16px"><h2>خلاصه‌ی کنترل کیفیت به تفکیک گروه کالایی</h2><div class="scroll"><table class="t small">
+<thead><tr><th>گروه کالایی</th><th>تعداد محموله</th><th>قبول</th><th>مشروط</th><th>مردود</th><th>درصد مردودی</th></tr></thead><tbody>
+{% for r in qsum %}<tr><td>{{ r.title }}</td><td class="num">{{ r.n|fa }}</td><td class="num green">{{ r.ok|fa }}</td><td class="num amber">{{ r.cond|fa }}</td><td class="num red">{{ r.fail|fa }}</td><td class="num">{{ r.pct|fa }}٪</td></tr>{% endfor %}
+<tr><th>جمع کل</th><th class="num">{{ qtot.n|fa }}</th><th class="num">{{ qtot.ok|fa }}</th><th class="num">{{ qtot.cond|fa }}</th><th class="num">{{ qtot.fail|fa }}</th><th class="num">{{ qtot.pct|fa }}٪</th></tr></tbody></table></div></section>{% endif %}
+<script src="{% static 'purchasing/qc.js' %}?v=1" defer></script>
 {% endblock %}

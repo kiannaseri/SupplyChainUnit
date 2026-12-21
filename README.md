@@ -45,6 +45,17 @@ Typing an item code picks the group by the item's kind and name; the group used 
 manager can edit any group as plain text (Samples → «گروه‌های آزمون»). Importing the archive workbook loads past samples
 with their results. `purchasing/data/test_profiles.json` holds only test names and common short answers.
 
+### Incoming QC by item group
+
+The workbook «گروه بندی کالا برای آزمون» defines 18 QC groups (spices, raw tea, herbs, legumes, saffron, coffee/cocoa/mixes,
+additives and flavours, cellophane, cartons, boxes, cans and lids, labels, saffron cards/packets, hologram, plastic bags,
+glue, tea-bag paper, thread/staples/filters). Each has «بررسی‌های قبل از خرید» (done on the sample: تأیید شد / ناقص / نامربوط)
+and «آزمون‌های بعد از خرید» (inbound stage 4: result, unit, limit, قبول / مردود / مشروط, final result, inspector, test date,
+corrective action). `purchasing/data/qc_groups.json` bundles the generic test definitions; importing the workbook through
+«ورود از اکسل» refreshes them and gives each listed item its group by name (sub-groups mapped to QC groups in `qc.py`).
+Items not in the list get a group from their name. A numeric limit (حداکثر ۱۲، حداقل ۳۰، ۱۰-۱۲) suggests the status; the
+limits used last time come back for the next load of the same item. A failed load cannot be plainly accepted.
+
 Damage files and warehouse returns take photos from the camera or the gallery/files. Photos are shrunk on the phone,
 re-encoded on the server (EXIF and GPS removed), stored in `data/media/` and shown only to signed-in users.
 

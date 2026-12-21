@@ -79,18 +79,6 @@ class TestGroupsAndPhotos(TestCase):
         self.assertEqual(s.answers["بررسی ظاهری"]["رنگ"], "سفید طبیعی")
         self.assertEqual(self.client.get(f"/samples/{s.id}/").status_code, 200)
 
-    def test_inbound_uses_lab_measures(self):
-        self.client.force_login(self.buyer)
-        it = Item.objects.get(code="1003000010")
-        inb = Inbound.objects.create(number=1, item=it, supplier=Supplier.objects.create(name="جوهر طعم"), ordered_qty=100, created_by=self.buyer)
-        lab = TestProfile.objects.get(key="lab-bulk")
-        self.client.post(f"/inbound/{inb.id}/", {"profile": "lab-bulk", "t_0_0": "11.2", "s_0_0": "12", "arrived_at": "1405/09/20 10:00",
-                                                 "net_qty": "100", "visual_ok": "1"})
-        inb.refresh_from_db()
-        self.assertEqual(inb.profile, lab)
-        self.assertEqual(inb.answers[lab.sections[0]["title"]]["رطوبت"], {"v": "11.2", "std": "12"})
-        self.assertEqual(inb.stage, 4)
-
     def test_archive_import(self):
         wb = openpyxl.Workbook()
         ws = wb.active

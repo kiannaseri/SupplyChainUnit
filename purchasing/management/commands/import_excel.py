@@ -12,4 +12,4 @@ class Command(BaseCommand):
     def handle(self, *args, files, **kw):
         for f in files:
             r = import_workbook(f)
-            self.stdout.write(f"{f}: " + ", ".join(f"{k}={v}" for k, v in r.items() if k != "sheets") + " — " + ", ".join(r["sheets"]))
+            self.stdout.write(f"{f}: " + ", ".join(f"{k}={v}" for k, v in r.items() if k != "sheets") + " — " + ", ".join(r.get("sheets", [])))

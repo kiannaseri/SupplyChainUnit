@@ -68,11 +68,28 @@
           : (codeInput && codeInput.value.trim() ? '<span class="red small">این کد کالا پیدا نشد.</span>' : "");
       }
       if (!useProfile && d.profile && profiles[d.profile] && !root.dataset.touched) { select.value = d.profile; draw(); }
+      if (!useProfile && d.qc_group && qcSel && !qcSel.dataset.touched) { qcSel.value = d.qc_group; drawPre(); }
       if (d.profile && profiles[d.profile]) showRecent(d.recent, profiles[d.profile].title);
       if (nameInput && d.item && (!nameInput.value.trim() || nameInput.value === autoName)) { nameInput.value = d.item.name; autoName = d.item.name; }
     } catch (e) { /* offline: keep the form as it is */ }
   }
 
+  // before-purchase checks of the item's QC group (تأیید شد / ناقص / نامربوط)
+  const qcSel = document.getElementById("sample_qc"), preBox = document.querySelector("[data-pre]");
+  const qcGroups = read("qc-data") || {}, preSaved = read("pre-saved") || {};
+  function drawPre() {
+    if (!preBox) return;
+    const g = qcGroups[qcSel.value];
+    if (!g) { preBox.innerHTML = '<div class="muted small">گروه کالایی را انتخاب کنید.</div>'; return; }
+    preBox.innerHTML = '<div class="pre-list">' + g.pre.map((c, i) => {
+      const v = preSaved[c.title] || {};
+      const opt = (val, t) => `<option value="${val}"${v.status === val ? " selected" : ""}>${t}</option>`;
+      return `<div class="pre-row"><b>${esc(c.title)}${c.type ? ` <span class="chip">${esc(c.type)}</span>` : ""}</b><span class="muted small">${esc(c.desc)}</span>`
+        + `<select name="p_s_${i}" aria-label="${esc(c.title)}: وضعیت">${opt("", "—")}${opt("ok", "تأیید شد")}${opt("partial", "ناقص")}${opt("na", "نامربوط")}</select>`
+        + `<input name="p_n_${i}" value="${esc(v.note)}" placeholder="توضیحات" aria-label="${esc(c.title)}: توضیحات"></div>`;
+    }).join("") + "</div>";
+  }
+  if (qcSel) { qcSel.addEventListener("change", () => { qcSel.dataset.touched = "1"; drawPre(); }); drawPre(); }
   select.addEventListener("change", () => { root.dataset.touched = "1"; draw(); match(true); });
   // keep typed answers when switching group back and forth
   root.addEventListener("input", () => {

@@ -38,6 +38,24 @@ class TestProfile(models.Model):
         return sum(len(s.get("fields", [])) for s in self.sections)
 
 
+class QcGroup(models.Model):
+    """گروه کالایی کنترل کیفیت (فایل «گروه بندی کالا برای آزمون»): بررسی‌های قبل از خرید و آزمون‌های بعد از ورود بار."""
+    key = models.CharField(max_length=40, unique=True)
+    title = models.CharField("گروه کالایی", max_length=120, unique=True)
+    main = models.CharField("گروه اصلی", max_length=80, blank=True)
+    kind = models.CharField(max_length=12, default="raw")
+    pre_checks = models.JSONField(default=list, blank=True)   # [{title, desc, type}]
+    post_tests = models.JSONField(default=list, blank=True)   # [{title, desc, type, unit}]
+    keywords = models.JSONField(default=list, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.title
+
+
 class Item(models.Model):
     class Kind(models.TextChoices):
         RAW = "raw", "مواد اولیه"
@@ -50,6 +68,10 @@ class Item(models.Model):
     unit = models.CharField("واحد سنجش", max_length=30, blank=True)
     kind = models.CharField("نوع کالا", max_length=12, choices=Kind.choices, blank=True, default="")
     test_profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="items")
+    qc_group = models.ForeignKey(QcGroup, verbose_name="گروه کنترل کیفیت", on_delete=models.SET_NULL, null=True, blank=True, related_name="items")
+    group_code = models.CharField("کد گروه", max_length=10, blank=True)
+    group_main = models.CharField("گروه اصلی", max_length=80, blank=True)
+    group_sub = models.CharField("زیرگروه", max_length=120, blank=True)
     default_assignee = models.ForeignKey(USER, verbose_name="مسئول پیگیری پیش‌فرض", on_delete=models.SET_NULL, null=True,
                                          blank=True, related_name="+")
 
@@ -325,6 +347,8 @@ class Sample(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="samples", null=True, blank=True)
     profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
     answers = models.JSONField("نتایج آزمون", default=dict, blank=True)
+    qc_group = models.ForeignKey(QcGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
+    pre_checks = models.JSONField("بررسی‌های قبل از خرید", default=dict, blank=True)  # {title: {status, note}}
     imported = models.BooleanField(default=False)
     item = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
     title = models.CharField("نام نمونه", max_length=200)
@@ -378,6 +402,13 @@ class Inbound(models.Model):
     tests = models.JSONField(default=list, blank=True)  # [{name, result, standard, ok}] (قدیمی)
     profile = models.ForeignKey(TestProfile, verbose_name="آزمون‌ها", on_delete=models.SET_NULL, null=True, blank=True, related_name="inbounds")
     answers = models.JSONField("نتایج آزمون", default=dict, blank=True)
+    qc_group = models.ForeignKey(QcGroup, verbose_name="گروه کنترل کیفیت", on_delete=models.SET_NULL, null=True, blank=True, related_name="inbounds")
+    qc_results = models.JSONField("نتایج آزمون بعد از ورود", default=dict, blank=True)  # {title: {value, unit, limit, status, note}}
+    lab_result = models.CharField("نتیجه نهایی محموله", max_length=12, blank=True,
+                                  choices=[("pass", "قبول"), ("conditional", "مشروط"), ("fail", "مردود")])
+    lab_inspector = models.CharField("بازرس کنترل کیفیت", max_length=80, blank=True)
+    lab_date = models.DateField("تاریخ آزمون", null=True, blank=True)
+    lab_note = models.CharField("توضیحات و اقدام اصلاحی", max_length=500, blank=True)
     stage = models.PositiveSmallIntegerField(choices=Stage.choices, default=Stage.ANNOUNCED)
     decision = models.CharField(max_length=12, choices=Decision.choices, blank=True, default="")
     decision_note = models.CharField(max_length=300, blank=True)

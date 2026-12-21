@@ -31,7 +31,7 @@ class InboundWithoutOrder(TestCase):
         inb = Inbound.objects.get()
         self.assertRedirects(r, f"/inbound/{inb.id}/")
         self.assertEqual(inb.stage, 1)
-        self.assertEqual(inb.profile.key, "Cardamom")  # tests picked from the item
+        self.assertEqual(inb.qc_group.title, "ادویه و چاشنی")  # QC group from the item name
         page = self.client.get(f"/inbound/{inb.id}/")
         self.assertContains(page, "۲. انطباق محموله")
         self.client.post(f"/inbound/{inb.id}/", {"arrived_at": "1405/09/25 10:00", "gross_qty": "102", "net_qty": "100", "damaged_qty": "3"})
@@ -40,7 +40,7 @@ class InboundWithoutOrder(TestCase):
         self.client.post(f"/inbound/{inb.id}/", {"visual_ok": "1"})
         inb.refresh_from_db()
         self.assertEqual(inb.stage, 3)
-        self.client.post(f"/inbound/{inb.id}/", {"profile": "Cardamom", "t_1_0": "قوی"})
+        self.client.post(f"/inbound/{inb.id}/", {"qc_group": inb.qc_group.key, "qv_3": "11", "ql_3": "حداکثر ۱۲", "lab_result": "pass"})
         inb.refresh_from_db()
         self.assertEqual(inb.stage, 4)
         self.client.post(f"/inbound/{inb.id}/", {"act": "decide", "decision": "accepted"})

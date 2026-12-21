@@ -169,3 +169,23 @@ ul.recent { list-style: none; margin: 6px 0 0; padding: 0; } ul.recent li { padd
 .thumbs { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; } .thumbs img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; display: block; }
 .small-btn { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .item-hint { display: block; margin-top: 4px; min-height: 1em; }
+
+/* inbound QC tests */
+.qc-table { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+.qc-row { display: grid; grid-template-columns: 1.3fr 2fr 1fr .7fr 1fr .9fr 1.2fr; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
+.qc-row:first-child { border-top: 0; } .qc-head { background: #f6f7f9; font-size: 12px; font-weight: 600; color: var(--ink2); }
+.qc-row input, .qc-row select { width: 100%; min-height: 38px; }
+.qc-lbl { display: none; } .qc-unit { color: var(--ink2); }
+.qc-status.s-pass { background: #e6f4ea; color: #166534; } .qc-status.s-fail { background: #fdecec; color: #b42318; } .qc-status.s-conditional { background: #fff4e5; color: #b45309; }
+.chip.q-pass { background: #e6f4ea; color: #166534; } .chip.q-fail { background: #fdecec; color: #b42318; } .chip.q-conditional { background: #fff4e5; color: #b45309; }
+.lab-result { margin-top: 12px; } .qc-pre { margin-top: 10px; } .qc-pre ul { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.9; }
+.pre-list { display: grid; gap: 8px; }
+.pre-row { display: grid; grid-template-columns: 1.4fr 2fr 1fr 1.3fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .qc-head { display: none; }
+  .qc-row { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .qc-title, .qc-desc { grid-column: 1 / -1; }
+  .qc-unit { grid-column: 1 / -1; order: 3; } .qc-unit:not(:empty)::before { content: "واحد: "; }
+  .qc-lbl { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 2px; }
+  .pre-row { grid-template-columns: 1fr; }
+}

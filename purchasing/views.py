@@ -185,7 +185,14 @@ def import_page(request):
                     t.write(chunk)
             try:
                 result = import_workbook(t.name)
-                if "samples" in result:
+                if "qc" in result:
+                    q = result["qc"]
+                    messages.success(request, f"گروه‌بندی کالا برای آزمون وارد شد: {jdate.fa(q['groups'])} گروه کنترل کیفیت، "
+                                              f"{jdate.fa(q['items'])} کالا گروه گرفت.")
+                    if q["not_found"]:
+                        messages.warning(request, f"{jdate.fa(len(q['not_found']))} نام در فهرست کالاهای برنامه پیدا نشد (گروهشان از روی نام حدس زده می‌شود): "
+                                                  + "، ".join(q["not_found"][:12]) + ("…" if len(q["not_found"]) > 12 else ""))
+                elif "samples" in result:
                     messages.success(request, f"بایگانی نمونه‌ها وارد شد: {jdate.fa(result['samples'])} نمونه با نتیجه‌ی آزمون.")
                 else:
                     messages.success(request, f"وارد شد: {jdate.fa(result['items'])} کالا، {jdate.fa(result['suppliers'])} تأمین‌کننده، "

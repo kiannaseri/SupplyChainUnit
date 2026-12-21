@@ -41,9 +41,15 @@
     <label class="field">نام دقیق نمونه<input name="title" id="title" value="{% firstof cur.title pre_item.name '' %}" required></label>
     <label class="field">برند<input name="brand" value="{{ cur.brand|default:'' }}"></label>
   </div></fieldset>
-  <div class="legend-step">۳. آزمون‌ها</div>
+  <fieldset class="box"><legend>۳. بررسی‌های قبل از خرید</legend>
+    <label class="field" style="max-width:420px">گروه کالایی (کنترل کیفیت)<select name="qc_group" id="sample_qc"><option value="">—</option>
+      {% regroup qc_groups by main as mains %}{% for m in mains %}<optgroup label="{{ m.grouper }}">{% for g in m.list %}<option value="{{ g.key }}" {% if sqg.key == g.key %}selected{% endif %}>{{ g.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <div data-pre></div>
+    {{ qc_json|json_script:"qc-data" }}{{ pre_saved|json_script:"pre-saved" }}
+  </fieldset>
+  <div class="legend-step">۴. ارزیابی نمونه</div>
   <div data-tests></div>
-  <fieldset class="box"><legend>۴. نتیجه‌گیری نهایی</legend><div class="grid">
+  <fieldset class="box"><legend>۵. نتیجه‌گیری نهایی</legend><div class="grid">
     <label class="field">نتیجه<select name="result">{% for v, t in results %}<option value="{{ v }}" {% if cur.result == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
     <label class="field grow">توضیحات تکمیلی / Analysis report<input name="note" value="{{ cur.note|default:'' }}"></label>
   </div></fieldset>
@@ -57,5 +63,5 @@
   {% if cur and answer_rows %}<div class="card"><h3>خلاصه‌ی نتایج</h3>{% for sec, items in answer_rows %}<div class="small" style="margin-bottom:8px"><b>{{ sec }}</b><div>{% for n, v, std in items %}<span class="muted">{{ n }}:</span> {{ v|fa }}{% if std %} <span class="muted">(استاندارد {{ std|fa }})</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div></div>{% endfor %}</div>{% endif %}
 </aside>
 </div>
-<script src="{% static 'purchasing/tests.js' %}?v=5" defer></script>
+<script src="{% static 'purchasing/tests.js' %}?v=6" defer></script>
 {% endblock %}
