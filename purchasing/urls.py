@@ -15,6 +15,7 @@ urlpatterns = [
     path("samples/", o.samples_page, name="samples"),
     path("samples/<int:pk>/", o.samples_page, name="sample"),
     path("samples/profiles/", o.profiles_page, name="profiles"),
+    path("samples/groups/", o.groups_page, name="groups"),
     path("samples/profiles/<int:pk>/", o.profiles_page, name="profile"),
     path("tests/match/", o.tests_match, name="tests_match"),
     path("inbound/", o.inbound_page, name="inbound"),

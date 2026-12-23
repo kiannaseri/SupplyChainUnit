@@ -8,7 +8,7 @@ MENU = [
     ("/suppliers/", "تأمین‌کنندگان", False), ("/evaluation/", "ارزیابی عملکرد", False), ("/work-report/", "گزارش کار روزانه", False),
     ("/reminders/", "یادآوری و هشدار", False), ("/reports/", "گزارش‌ها", False),
 ]
-TOOLS = [("/requests/new/", "درخواست خرید جدید", True), ("/history/", "سوابق خرید و استعلام", False), ("/mrp/plan/", "پارامترهای کالا", True),
+TOOLS = [("/requests/new/", "درخواست خرید جدید", True), ("/history/", "سوابق خرید و استعلام", False), ("/samples/groups/", "گروه‌های کالا و آزمون‌ها", False), ("/mrp/plan/", "پارامترهای کالا", True),
          ("/import/", "ورود از اکسل", True)]
 
 

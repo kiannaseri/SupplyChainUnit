@@ -10,7 +10,7 @@ from pathlib import Path
 
 from django.db import transaction
 
-from .models import Item, QcGroup
+from .models import Item, QcGroup, QcProduct
 
 DATA = Path(__file__).with_name("data") / "qc_groups.json"
 PRE_STATUS = [("ok", "تأیید شد"), ("partial", "ناقص"), ("na", "نامربوط")]
@@ -214,15 +214,54 @@ def import_grouping(wb):
     by_name = {}
     for it in Item.objects.only("id", "name"):
         by_name.setdefault(key(it.name), []).append(it.id)
+    out["products"] = 0
+    seen = set()
     for r in wb["لیست کالاها"].iter_rows(min_row=2, values_only=True):
         if not r or not r[1]:
             continue
-        name, main, sub, code = clean(r[1]), clean(r[2]), clean(r[3]), clean(r[5] if len(r) > 5 else "")
+        name, main, sub = clean(r[1])[:200], clean(r[2])[:80], clean(r[3])[:120]
+        family, code = clean(r[4] if len(r) > 4 else "")[:120], clean(r[5] if len(r) > 5 else "")[:10]
+        if key(name) in seen:
+            continue
+        seen.add(key(name))
+        g = groups.get(SUBGROUP.get(sub, ""))
         ids = by_name.get(key(name))
+        QcProduct.objects.update_or_create(name=name, defaults={"main": main, "sub": sub, "family": family, "group_code": code,
+                                                                "qc_group": g, "item_id": ids[0] if ids else None})
+        out["products"] += 1
         if not ids:
             out["not_found"].append(name)
             continue
-        g = groups.get(SUBGROUP.get(sub, ""))
-        Item.objects.filter(id__in=ids).update(group_code=code[:10], group_main=main[:80], group_sub=sub[:120], qc_group=g)
+        Item.objects.filter(id__in=ids).update(group_code=code, group_main=main, group_sub=sub, qc_group=g)
         out["items"] += len(ids)
+    return out
+
+
+def catalog():
+    """For the samples page's cascading lists: main group -> sub-group -> product."""
+    prods = list(QcProduct.objects.select_related("qc_group", "item").order_by("group_code", "name"))
+    mains, subs = [], {}
+    for p in prods:
+        if p.main not in subs:
+            mains.append(p.main)
+            subs[p.main] = []
+        if p.sub not in subs[p.main]:
+            subs[p.main].append(p.sub)
+    return {"mains": mains, "subs": subs,
+            "products": [{"id": p.id, "name": p.name, "main": p.main, "sub": p.sub, "family": p.family, "code": p.group_code,
+                          "qc": p.qc_group.key if p.qc_group else "", "qc_title": p.qc_group.title if p.qc_group else "",
+                          "item": p.item.code if p.item else ""} for p in prods]}
+
+
+def groups_summary():
+    """«خلاصه گروه‌ها»: code, main group, sub-group, number of products, QC group and its test counts."""
+    from django.db.models import Count
+    rows = (QcProduct.objects.values("group_code", "main", "sub", "qc_group__title", "qc_group__key")
+            .annotate(n=Count("id"), linked=Count("item")).order_by("group_code"))
+    g = {x.key: x for x in QcGroup.objects.all()}
+    out = []
+    for r in rows:
+        grp = g.get(r["qc_group__key"])
+        out.append({"code": r["group_code"], "main": r["main"], "sub": r["sub"], "n": r["n"], "linked": r["linked"],
+                    "qc": r["qc_group__title"] or "", "pre": len(grp.pre_checks) if grp else 0, "post": len(grp.post_tests) if grp else 0})
     return out

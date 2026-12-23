@@ -1,0 +1,20 @@
+{% extends "purchasing/base.html" %}{% load scu %}
+{% block title %}گروه‌های کالا و آزمون‌ها{% endblock %}
+{% block content %}
+<div class="head"><div><h1>گروه‌های کالا و آزمون‌ها</h1><div class="muted">از فایل «گروه بندی کالا برای آزمون» · {{ total|fa }} کالا</div></div>
+  <a class="btn" href="/samples/">بازگشت به نمونه و آزمون</a></div>
+{% if not rows %}<div class="empty">هنوز فهرست کالاها وارد نشده. با حساب مدیر از «ورود از اکسل» فایل «گروه بندی کالا برای ازمون» را بفرستید.</div>{% else %}
+<div class="kpis">{% for m in mains %}<a class="kpi" href="/samples/?main={{ m.main|urlencode }}"><div class="l">{{ m.main }}</div><div class="v">{{ m.n|fa }}</div><div class="n">{{ m.subs|fa }} زیرگروه</div></a>{% endfor %}</div>
+<section class="card"><h2>خلاصه گروه‌ها</h2><div class="scroll"><table class="t small">
+<thead><tr><th>کد گروه</th><th>گروه اصلی</th><th>زیرگروه</th><th>تعداد کالا</th><th>کددار در برنامه</th><th>گروه کنترل کیفیت</th><th>قبل از خرید</th><th>بعد از خرید</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="num">{{ r.code|fa }}</td><td>{{ r.main }}</td><td><a href="/samples/?main={{ r.main|urlencode }}&sub={{ r.sub|urlencode }}">{{ r.sub }}</a></td><td class="num">{{ r.n|fa }}</td><td class="num">{{ r.linked|fa }}</td>
+<td>{% if r.qc %}<a href="#g-{{ r.qc|slugify }}">{{ r.qc }}</a>{% else %}<span class="muted">آزمونی در فایل تعریف نشده</span>{% endif %}</td><td class="num">{{ r.pre|fa }}</td><td class="num">{{ r.post|fa }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><h2>آزمون و کنترل کیفیت به تفکیک گروه</h2>
+{% for g in qc_groups %}<details class="qc-group" id="g-{{ g.title|slugify }}"><summary><b>{{ g.title }}</b> <span class="muted small">· {{ g.main }} · {{ g.n|fa }} کالا · {{ g.pre_checks|length|fa }} بررسی قبل از خرید · {{ g.post_tests|length|fa }} آزمون بعد از خرید</span></summary>
+  <div class="scroll"><table class="t small"><thead><tr><th>مرحله</th><th>نوع بررسی</th><th>عنوان</th><th>شرح و معیار پذیرش</th><th>واحد</th></tr></thead><tbody>
+  {% for c in g.pre_checks %}<tr><td><span class="chip s-new">قبل از خرید</span></td><td>{{ c.type }}</td><td><b>{{ c.title }}</b></td><td class="wrap-cell">{{ c.desc }}</td><td></td></tr>{% endfor %}
+  {% for t in g.post_tests %}<tr><td><span class="chip s-approved">بعد از خرید</span></td><td>{{ t.type }}</td><td><b>{{ t.title }}</b></td><td class="wrap-cell">{{ t.desc }}</td><td>{{ t.unit }}</td></tr>{% endfor %}
+  </tbody></table></div></details>{% endfor %}
+</section>{% endif %}
+{% endblock %}

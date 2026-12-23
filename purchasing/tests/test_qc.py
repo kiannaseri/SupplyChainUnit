@@ -107,3 +107,65 @@ class QcGroups(TestCase):
         self.assertEqual(s.pre_checks[g.pre_checks[1]["title"]], {"status": "partial", "note": "مش در سفارش نیامده"})
         d = self.client.get("/tests/match/?code=1001003061").json()
         self.assertEqual(d["qc_group"], g.key)
+
+
+class Catalog(TestCase):
+    def setUp(self):
+        call_command("setup_users", verbosity=0)
+        self.client.force_login(User.objects.get(username="pourhasan"))
+        Item.objects.create(code="1001003061", name="هل سبز درشت")
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "لیست کالاها"
+        ws.append(["ردیف", "نام کالا", "گروه اصلی", "زیرگروه", "خانواده محصول", "کد گروه"])
+        rows = [("هل سبز درشت", "مواد اولیه خام", "ادویه و چاشنی", "ادویه و چاشنی", "01-01"),
+                ("زیره سبز", "مواد اولیه خام", "ادویه و چاشنی", "ادویه و چاشنی", "01-01"),
+                ("لوبیا چیتی", "مواد اولیه خام", "حبوبات و غلات", "حبوبات", "01-03"),
+                ("سلفون رولی 40 میکرون", "مواد بسته‌بندی", "سلفون رولی", "عمومی", "04-08"),
+                ("سلفون شرینک 35", "مواد بسته‌بندی", "سلفون شرینک", "عمومی", "04-10"),
+                ("رب 680 گرمی", "کالای آماده فروش (خریداری‌شده)", "رب", "رب", "03-01")]
+        for i, r in enumerate(rows, 1):
+            ws.append([i, *r])
+        t = wb.create_sheet("آزمون و کنترل کیفیت")
+        t.append(["ردیف", "گروه کالایی", "گروه اصلی", "مرحله", "نوع بررسی", "عنوان", "شرح و معیار پذیرش"])
+        path = tempfile.mktemp(suffix=".xlsx")
+        wb.save(path)
+        self.out = import_workbook(path)["qc"]
+
+    def test_all_products_in_with_groups(self):
+        from purchasing.models import QcProduct
+        self.assertEqual(self.out["products"], 6)
+        self.assertEqual(QcProduct.objects.count(), 6)
+        self.assertEqual(QcProduct.objects.get(name="هل سبز درشت").item.code, "1001003061")
+        self.assertIsNone(QcProduct.objects.get(name="رب 680 گرمی").qc_group)  # no tests in the file for رب
+        c = qc.catalog()
+        self.assertEqual(c["mains"], ["مواد اولیه خام", "کالای آماده فروش (خریداری‌شده)", "مواد بسته‌بندی"])
+        self.assertEqual(c["subs"]["مواد بسته‌بندی"], ["سلفون رولی", "سلفون شرینک"])
+
+    def test_tests_follow_the_qc_group(self):
+        from purchasing.models import QcProduct
+        t = lambda n: QcProduct.objects.get(name=n).qc_group  # noqa: E731
+        self.assertEqual(t("هل سبز درشت"), t("زیره سبز"))                 # same sub-group
+        self.assertEqual(t("سلفون رولی 40 میکرون"), t("سلفون شرینک 35"))  # two sub-groups, one QC group
+        self.assertNotEqual(t("هل سبز درشت").post_tests, t("لوبیا چیتی").post_tests)
+
+    def test_sample_from_product_and_pages(self):
+        from purchasing.models import QcProduct
+        p = QcProduct.objects.get(name="هل سبز درشت")
+        g = p.qc_group
+        r = self.client.post("/samples/", {"qc_product": p.id, "code": "SC-7", "received_date": "1405/10/02", "supplier": "نوایی",
+                                           "title": "", "result": "", "p_s_0": "ok", "qv_3": "10", "ql_3": "حداکثر ۱۲"})
+        s = Sample.objects.get(code="SC-7")
+        self.assertEqual((s.title, s.item.code, s.qc_group, s.category), ("هل سبز درشت", "1001003061", g, "ادویه و چاشنی"))
+        self.assertEqual(s.pre_checks["اعتبار تأمین‌کننده"]["status"], "ok")
+        self.assertEqual(s.qc_results["رطوبت"]["status"], "pass")
+        page = self.client.get(f"/samples/{s.id}/")
+        self.assertContains(page, "catalog-data")
+        self.assertEqual(self.client.get("/samples/?main=مواد اولیه خام&sub=ادویه و چاشنی").context["total"], 1)
+        self.assertEqual(self.client.get("/samples/?sub=حبوبات و غلات").context["total"], 0)
+        g = self.client.get("/samples/groups/")
+        self.assertContains(g, "خلاصه گروه‌ها")
+        self.assertContains(g, "آزمونی در فایل تعریف نشده")
+        no_item = QcProduct.objects.get(name="سلفون شرینک 35")
+        self.client.post("/samples/", {"qc_product": no_item.id, "code": "SC-8", "received_date": "1405/10/02", "supplier": "آریا", "result": ""})
+        self.assertIsNone(Sample.objects.get(code="SC-8").item)  # products without a program code still work

@@ -187,10 +187,10 @@ def import_page(request):
                 result = import_workbook(t.name)
                 if "qc" in result:
                     q = result["qc"]
-                    messages.success(request, f"گروه‌بندی کالا برای آزمون وارد شد: {jdate.fa(q['groups'])} گروه کنترل کیفیت، "
-                                              f"{jdate.fa(q['items'])} کالا گروه گرفت.")
+                    messages.success(request, f"گروه‌بندی کالا برای آزمون وارد شد: {jdate.fa(q['products'])} محصول با گروه و زیرگروه، "
+                                              f"{jdate.fa(q['groups'])} گروه کنترل کیفیت؛ {jdate.fa(q['items'])} کالای برنامه هم گروه گرفت.")
                     if q["not_found"]:
-                        messages.warning(request, f"{jdate.fa(len(q['not_found']))} نام در فهرست کالاهای برنامه پیدا نشد (گروهشان از روی نام حدس زده می‌شود): "
+                        messages.warning(request, f"{jdate.fa(len(q['not_found']))} محصول در فهرست کالاهای برنامه (کددار) نبود؛ در «نمونه و آزمون» قابل انتخاب‌اند ولی کد کالا ندارند: "
                                                   + "، ".join(q["not_found"][:12]) + ("…" if len(q["not_found"]) > 12 else ""))
                 elif "samples" in result:
                     messages.success(request, f"بایگانی نمونه‌ها وارد شد: {jdate.fa(result['samples'])} نمونه با نتیجه‌ی آزمون.")

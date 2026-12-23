@@ -56,6 +56,13 @@ corrective action). `purchasing/data/qc_groups.json` bundles the generic test de
 Items not in the list get a group from their name. A numeric limit (حداکثر ۱۲، حداقل ۳۰، ۱۰-۱۲) suggests the status; the
 limits used last time come back for the next load of the same item. A failed load cannot be plainly accepted.
 
+The same import loads the whole «لیست کالاها» (472 products, raw materials and packaging, with main group, sub-group, family
+and group code) into a catalog. On «نمونه و آزمون» the user picks گروه کالایی → زیرگروه → محصول (each list filtered by the one
+before, plus a name search); the product brings its QC group, and the tests are shown by stage (قبل از خرید by default, or بعد
+از خرید, or both) with their description and acceptance criteria. «گروه‌های کالا و آزمون‌ها» shows the «خلاصه گروه‌ها» table
+with live counts and every group's tests. Tests are defined per QC group, so products in one sub-group, and sub-groups mapped to
+one QC group, share them. Sub-groups 03-xx (رب، نبات، نوشیدنی، کمپوت) have no tests in the workbook.
+
 Damage files and warehouse returns take photos from the camera or the gallery/files. Photos are shrunk on the phone,
 re-encoded on the server (EXIF and GPS removed), stored in `data/media/` and shown only to signed-in users.
 

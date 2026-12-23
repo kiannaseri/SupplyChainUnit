@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="{% static 'purchasing/icons/icon-192.png' %}">
 <link rel="icon" href="{% static 'purchasing/icons/icon-192.png' %}">
 <link rel="preload" href="{% static 'purchasing/fonts/Vazirmatn-Variable.woff2' %}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{% static 'purchasing/app.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'purchasing/app.css' %}?v=7">
 <title>{% block title %}واحد تأمین و خرید{% endblock %}</title>
 </head>
 <body>
@@ -52,6 +52,6 @@
 <main class="page">{% for m in messages %}<div class="alert {{ m.tags }}">{{ m }}</div>{% endfor %}{% block login %}{% endblock %}</main>
 {% endif %}
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<script src="{% static 'purchasing/app.js' %}?v=6"></script>
+<script src="{% static 'purchasing/app.js' %}?v=7"></script>
 </body>
 </html>

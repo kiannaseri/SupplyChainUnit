@@ -132,7 +132,7 @@ def samples_page(request, pk=None):
         smp, err = _run(request, lambda: ops.save_sample(request.user, request.POST, cur), "نمونه ذخیره شد.")
         if not err:
             return redirect(f"/samples/{smp.id}/")
-    qs = Sample.objects.select_related("supplier", "item", "profile")
+    qs = Sample.objects.select_related("supplier", "item", "profile", "qc_product", "qc_group")
     r = request.GET.get("result", "all")
     if r in ("", "approved", "conditional", "temporary", "rejected") and "result" in request.GET:
         qs = qs.filter(result=r)
@@ -142,6 +142,11 @@ def samples_page(request, pk=None):
     prof = request.GET.get("profile") or ""
     if prof:
         qs = qs.filter(profile__key=prof)
+    gmain, gsub = (request.GET.get("main") or "")[:80], (request.GET.get("sub") or "")[:120]
+    if gmain:
+        qs = qs.filter(Q(qc_product__main=gmain) | Q(item__group_main=gmain))
+    if gsub:
+        qs = qs.filter(Q(qc_product__sub=gsub) | Q(item__group_sub=gsub))
     q = (request.GET.get("q") or "").strip()[:50]
     if q:
         qs = qs.filter(Q(title__icontains=q) | Q(code__icontains=q) | Q(supplier__name__icontains=q) | Q(category__icontains=q) | Q(note__icontains=q))
@@ -160,7 +165,22 @@ def samples_page(request, pk=None):
         "next_code": _next_sample_code(), "today": jdate.today_str(),
         "qc_groups": QcGroup.objects.filter(active=True), "qc_json": qc.as_json(), "pre_status": qc.PRE_STATUS,
         "sqg": cur.qc_group if cur and cur.qc_group else qc.guess(cur.item if cur and cur.item else pre_item)[0],
-        "pre_saved": cur.pre_checks if cur else {}})
+        "pre_saved": cur.pre_checks if cur else {}, "post_saved": cur.qc_results if cur else {},
+        "catalog": qc.catalog(), "gmain": gmain, "gsub": gsub,
+        "cur_product": cur.qc_product_id if cur else (pre_item.qc_products.values_list("id", flat=True).first() if pre_item else None)})
+
+
+@login_required
+def groups_page(request):
+    from . import qc
+    rows = qc.groups_summary()
+    mains = {}
+    for r in rows:
+        m = mains.setdefault(r["main"], {"main": r["main"], "n": 0, "subs": 0})
+        m["n"] += r["n"]
+        m["subs"] += 1
+    return render(request, "purchasing/groups.html", {"rows": rows, "mains": mains.values(), "total": sum(r["n"] for r in rows),
+                                                       "qc_groups": QcGroup.objects.annotate(n=Count("products"))})
 
 
 def _next_sample_code():

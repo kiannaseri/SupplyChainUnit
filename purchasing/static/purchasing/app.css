@@ -189,3 +189,11 @@ ul.recent { list-style: none; margin: 6px 0 0; padding: 0; } ul.recent li { padd
   .qc-lbl { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 2px; }
   .pre-row { grid-template-columns: 1fr; }
 }
+.qc-group { border-top: 1px solid var(--line); padding: 10px 0; } .qc-group summary { cursor: pointer; } .qc-group table { margin-top: 8px; }
+.pre-table .qc-row { grid-template-columns: 1.3fr 2.6fr 1fr 1.5fr; }
+.qc-desc { color: var(--ink2); line-height: 1.7; }
+.pre-status.s-ok { background: #e6f4ea; color: #166534; } .pre-status.s-partial { background: #fff4e5; color: #b45309; } .pre-status.s-na { background: #f1f5f9; color: #475569; }
+.stage-title { font-size: 14px; margin: 14px 0 6px; display: flex; gap: 8px; align-items: center; }
+.qc-stage[hidden] { display: none !important; }
+details.box.eval { padding: 12px 14px; } details.box.eval summary { cursor: pointer; }
+@media (max-width: 900px) { .pre-table .qc-row { grid-template-columns: 1fr 1fr; } }

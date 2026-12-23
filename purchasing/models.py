@@ -56,6 +56,23 @@ class QcGroup(models.Model):
         return self.title
 
 
+class QcProduct(models.Model):
+    """یک ردیف از «لیست کالاها»: همه‌ی محصولات و مواد اولیه و بسته‌بندی، با گروه و زیرگروه."""
+    name = models.CharField("نام کالا", max_length=200, unique=True)
+    main = models.CharField("گروه اصلی", max_length=80, db_index=True)
+    sub = models.CharField("زیرگروه", max_length=120, db_index=True)
+    family = models.CharField("خانواده محصول", max_length=120, blank=True)
+    group_code = models.CharField("کد گروه", max_length=10, blank=True)
+    qc_group = models.ForeignKey(QcGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
+    item = models.ForeignKey("Item", on_delete=models.SET_NULL, null=True, blank=True, related_name="qc_products")
+
+    class Meta:
+        ordering = ["group_code", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Item(models.Model):
     class Kind(models.TextChoices):
         RAW = "raw", "مواد اولیه"
@@ -349,6 +366,8 @@ class Sample(models.Model):
     answers = models.JSONField("نتایج آزمون", default=dict, blank=True)
     qc_group = models.ForeignKey(QcGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
     pre_checks = models.JSONField("بررسی‌های قبل از خرید", default=dict, blank=True)  # {title: {status, note}}
+    qc_product = models.ForeignKey(QcProduct, verbose_name="محصول", on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
+    qc_results = models.JSONField("نتایج آزمون‌های کنترل کیفیت روی نمونه", default=dict, blank=True)
     imported = models.BooleanField(default=False)
     item = models.ForeignKey(Item, on_delete=models.SET_NULL, null=True, blank=True, related_name="samples")
     title = models.CharField("نام نمونه", max_length=200)

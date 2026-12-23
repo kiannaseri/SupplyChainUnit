@@ -224,22 +224,28 @@ def save_sample(user, data, s=None):
     s.received_date = date(data.get("received_date"), "تاریخ دریافت")
     name = text(data.get("supplier"), 200, "تأمین‌کننده", True)
     s.supplier = Supplier.objects.filter(name=name).first() or Supplier.objects.create(name=name)
+    from .models import QcProduct
+    s.qc_product = QcProduct.objects.filter(pk=int(data["qc_product"])).select_related("item", "qc_group").first() \
+        if str(data.get("qc_product") or "").isdigit() else None
     code = jdate.latin(data.get("item_code") or "")
-    s.item = Item.objects.filter(code=code).first() if code else None
+    s.item = Item.objects.filter(code=code).first() if code else (s.qc_product.item if s.qc_product else None)
     if code and s.item is None:
         raise Invalid("این کد کالا پیدا نشد. کد را درست کنید یا خالی بگذارید.")
-    s.title = text(data.get("title"), 200, "نام نمونه", True)
+    s.title = text(data.get("title") or (s.qc_product.name if s.qc_product else ""), 200, "نام نمونه", True)
+    if s.qc_product is None and s.item is None and not data.get("profile"):
+        raise Invalid("محصول را از فهرست انتخاب کنید.")
     s.profile = TestProfile.objects.filter(key=data.get("profile") or "", active=True).first()
-    if s.profile is None:
-        raise Invalid("گروه آزمون را انتخاب کنید.")
-    s.category = s.profile.title[:80]
+    s.category = (s.qc_product.sub if s.qc_product else s.profile.title if s.profile else "")[:80]
     s.brand = text(data.get("brand"), 80)
     s.note = text(data.get("note"), 500)
     s.answers = testing.read_answers(s.profile, data)
     from . import qc
     if "qc_group" in data:
         s.qc_group = QcGroup.objects.filter(key=data.get("qc_group") or "", active=True).first()
-        s.pre_checks = qc.read_pre(s.qc_group, data)
+    if s.qc_group is None and s.qc_product:
+        s.qc_group = s.qc_product.qc_group
+    s.pre_checks = qc.read_pre(s.qc_group, data)
+    s.qc_results = qc.read_post(s.qc_group, data)
     res = data.get("result") or ""
     if res not in Sample.Result.values:
         raise Invalid("نتیجه نامعتبر است.")
